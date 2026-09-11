@@ -1,0 +1,23 @@
+meta {
+  name: Create Atomic Reservation
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/reservations
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{authToken}}
+}
+
+body:json {
+  {
+    "listingId": "00000000-0000-0000-0000-000000000001",
+    "quantity": 1,
+    "customerId": "user-cust-12345"
+  }
+}

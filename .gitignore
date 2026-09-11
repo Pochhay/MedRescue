@@ -1,0 +1,89 @@
+# Environment variables & secrets
+.env
+.env.local
+.env.*.local
+.env.development.local
+.env.test.local
+.env.production.local
+*.pem
+*.key
+*.cert
+*.crt
+
+# Node & Package Managers
+node_modules/
+.pnp
+.pnp.js
+.pnpm-store/
+
+# Debug logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Build outputs & caches
+dist/
+build/
+out/
+.next/
+.nuxt/
+.turbo/
+.cache/
+.parcel-cache/
+*.tsbuildinfo
+
+# Testing & Coverage
+coverage/
+.nyc_output/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+# Database, Redis & Docker Volumes
+data/
+postgres_data/
+redis_data/
+dump.rdb
+*.sqlite
+*.sqlite3
+*.db
+docker-compose.override.yml
+docker-compose.*.local.yml
+
+# Operating System files
+.DS_Store
+.DS_Store?
+._*
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+*.swp
+*.swo
+*~
+*.tmp
+
+# IDE & Editor files
+.idea/
+*.sublime-workspace
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+
+# VS Code (keeps team configurations, ignores secrets like mcp.json)
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/extensions.json
+
+# AI Assistant & CLI tool caches
+.agent/
+.gemini/
+.claude/
+
+# Ensure workspace-level custom skills & plugins remain tracked
+!/.agents/

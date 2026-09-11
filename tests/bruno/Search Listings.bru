@@ -1,0 +1,15 @@
+meta {
+  name: Search Nearby Listings
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/listings/search?lat=11.5564&lng=104.9282&radius=5000
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{authToken}}
+}

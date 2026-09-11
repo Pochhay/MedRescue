@@ -1,0 +1,35 @@
+### MedRescue API Test Suite (REST Client / Bruno compatible)
+@baseUrl = http://localhost:3000/api
+@authToken = test-jwt-token-pharmacy-staff
+@listingId = 00000000-0000-0000-0000-000000000001
+
+### 1. Health Check
+GET {{baseUrl}}/health
+Accept: application/json
+
+### 2. Search Nearby Liquidations (PostGIS ST_DWithin + Dynamic Markdown)
+GET {{baseUrl}}/listings/search?lat=11.5564&lng=104.9282&radius=5000&courseDurationDays=5
+Authorization: Bearer {{authToken}}
+Accept: application/json
+
+### 3. Create Atomic Hold / Reservation (Single Unit Spike Test)
+POST {{baseUrl}}/reservations
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{
+  "listingId": "{{listingId}}",
+  "quantity": 1,
+  "customerId": "user-cust-12345"
+}
+
+### 4. Offline / Counter Token Redemption (HMAC Validation)
+POST {{baseUrl}}/reservations/redeem
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+
+{
+  "reservationId": "res-98765",
+  "qrPayloadToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "scannedAt": "2026-09-08T15:30:00.000Z"
+}
