@@ -62,3 +62,13 @@
 * **`agent-tdd-generator`** (`.agents/skills/agent-tdd-generator`): Ingests Zod request/response contracts and produces Jest/Supertest test suites before implementation code is written.
 * **`agent-k6-harness`** (`.agents/skills/agent-k6-harness`): Generates parameterized k6 load test scripts simulating high-concurrency reservation spikes on final inventory units (`tests/k6/reservation-spike.js`).
 
+---
+
+## Finalized Implementation Standards (Grill-Me Alignment)
+* **Background Worker:** Pure PostgreSQL Native Worker with `SKIP LOCKED` (no Redis/Upstash polling dependency for queue operations).
+* **Inventory & Walk-in Conflicts:** Standalone clearance catalog with physical counter "Hold Basket" protocol.
+* **Real-Time Client Updates:** Server-Sent Events (SSE) for hold countdown and counter alert events, with TanStack Query HTTP polling fallback.
+* **Map & Geolocation Provider:** Leaflet + OpenStreetMap raster tiles + Nominatim geocoding ($0 cost, 100% open-source).
+* **Synthetic Seeding Strategy:** Two-tier seeder (lightweight 10-store dev seed + `--scale=50k` k6 benchmark stress flag).
+* **Authentication Tokens:** Dual-token JWT with symmetric HS256 (15-min access token + 7-day secure HTTP-only refresh cookie).
+
