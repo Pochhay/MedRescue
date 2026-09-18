@@ -1,0 +1,184 @@
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [postgis]
+}
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+enum Role {
+  CUSTOMER
+  STORE_STAFF
+  ADMIN
+}
+
+enum CategoryCode {
+  CAT_A
+  CAT_B
+  CAT_C
+  CAT_D
+}
+
+enum InventoryStatus {
+  ACTIVE
+  DELISTED_EXPIRED
+  SOLD_OUT
+}
+
+enum ReservationStatus {
+  HELD
+  FULFILLED
+  EXPIRED_RELEASED
+  CANCELLED_BY_USER
+  VOIDED_BY_STORE
+}
+
+model User {
+  id               String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email            String        @unique @db.VarChar(255)
+  passwordHash     String        @map("password_hash") @db.VarChar(255)
+  role             Role          @default(CUSTOMER)
+  reliabilityScore Int           @default(100) @map("reliability_score")
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  stores           Store[]       @relation("StoreOwner")
+  reservations     Reservation[]
+
+  @@index([role], name: "idx_users_role")
+  @@index([reliabilityScore], name: "idx_users_reliability_score")
+  @@map("users")
+}
+
+model Store {
+  id                     String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId                String           @map("owner_id") @db.Uuid
+  name                   String           @db.VarChar(255)
+  licenseNumber          String           @unique @map("license_number") @db.VarChar(100)
+  licensePdfUrl          String?          @map("license_pdf_url") @db.VarChar(500)
+  address                String           @db.Text
+  latitude               Float            @db.DoublePrecision
+  longitude              Float            @db.DoublePrecision
+  location               Unsupported("geography(Point, 4326)")?
+  phone                  String           @db.VarChar(50)
+  operatingHours         Json             @default("{}") @map("operating_hours")
+  isVerified             Boolean          @default(false) @map("is_verified")
+  fulfillmentReliability Float            @default(0.80) @map("fulfillment_reliability")
+  createdAt              DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  owner                  User             @relation("StoreOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  inventoryBatches       InventoryBatch[]
+  reservations           Reservation[]
+
+  @@index([ownerId], name: "idx_stores_owner_id")
+  @@index([isVerified], name: "idx_stores_is_verified")
+  @@map("stores")
+}
+
+model Category {
+  id                String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code              CategoryCode @unique
+  name              String       @db.VarChar(100)
+  defaultSafetyDays Int          @map("default_safety_days")
+  description       String?      @db.Text
+  createdAt         DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  products          Product[]
+
+  @@map("categories")
+}
+
+model Product {
+  id                 String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  categoryId         String           @map("category_id") @db.Uuid
+  name               String           @db.VarChar(255)
+  activeIngredient   String           @map("active_ingredient") @db.VarChar(255)
+  dosageForm         String           @map("dosage_form") @db.VarChar(100)
+  standardCourseDays Int              @default(7) @map("standard_course_days")
+  baseRetailPrice    Decimal          @map("base_retail_price") @db.Decimal(10, 2)
+  barcode            String           @unique @db.VarChar(50)
+  registrationId     String           @map("registration_id") @db.VarChar(100)
+  isProhibited       Boolean          @default(false) @map("is_prohibited")
+  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  category           Category         @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  inventoryBatches   InventoryBatch[]
+
+  @@index([categoryId], name: "idx_products_category_id")
+  @@index([activeIngredient], name: "idx_products_active_ingredient")
+  @@index([registrationId], name: "idx_products_registration_id")
+  @@map("products")
+}
+
+model InventoryBatch {
+  id                   String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  storeId              String          @map("store_id") @db.Uuid
+  productId            String          @map("product_id") @db.Uuid
+  batchLot             String          @map("batch_lot") @db.VarChar(100)
+  expiryDate           DateTime        @map("expiry_date") @db.Date
+  availableStock       Int             @default(0) @map("available_stock")
+  heldStock            Int             @default(0) @map("held_stock")
+  unitCost             Decimal         @map("unit_cost") @db.Decimal(10, 2)
+  currentDiscountPrice Decimal         @map("current_discount_price") @db.Decimal(10, 2)
+  status               InventoryStatus @default(ACTIVE)
+  createdAt            DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  store                Store           @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  product              Product         @relation(fields: [productId], references: [id], onDelete: Restrict)
+  reservations         Reservation[]
+
+  @@index([storeId], name: "idx_inventory_batches_store_id")
+  @@index([productId], name: "idx_inventory_batches_product_id")
+  @@index([expiryDate], name: "idx_inventory_batches_expiry_date")
+  @@index([status], name: "idx_inventory_batches_status")
+  @@map("inventory_batches")
+}
+
+model Reservation {
+  id               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId           String            @map("user_id") @db.Uuid
+  inventoryBatchId String            @map("inventory_batch_id") @db.Uuid
+  storeId          String            @map("store_id") @db.Uuid
+  reservedQuantity Int               @default(1) @map("reserved_quantity")
+  unitPriceAtHold  Decimal           @map("unit_price_at_hold") @db.Decimal(10, 2)
+  status           ReservationStatus @default(HELD)
+  qrTokenSignature String            @map("qr_token_signature") @db.Text
+  expiresAt        DateTime          @map("expires_at") @db.Timestamptz(6)
+  fulfilledAt      DateTime?         @map("fulfilled_at") @db.Timestamptz(6)
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user             User              @relation(fields: [userId], references: [id], onDelete: Restrict)
+  inventoryBatch   InventoryBatch    @relation(fields: [inventoryBatchId], references: [id], onDelete: Restrict)
+  store            Store             @relation(fields: [storeId], references: [id], onDelete: Restrict)
+
+  @@index([userId], name: "idx_reservations_user_id")
+  @@index([inventoryBatchId], name: "idx_reservations_inventory_batch_id")
+  @@index([storeId], name: "idx_reservations_store_id")
+  @@index([status, expiresAt], name: "idx_reservations_status_expires")
+  @@map("reservations")
+}
+
+model ComplianceAuditLog {
+  id                   String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reservationId        String   @map("reservation_id") @db.Uuid
+  storeId              String   @map("store_id") @db.Uuid
+  inventoryBatchId     String   @map("inventory_batch_id") @db.Uuid
+  productName          String   @map("product_name") @db.VarChar(255)
+  registrationId       String   @map("registration_id") @db.VarChar(100)
+  batchLot             String   @map("batch_lot") @db.VarChar(100)
+  expiryDate           DateTime @map("expiry_date") @db.Date
+  daysToExpiryAtPickup Int      @map("days_to_expiry_at_pickup")
+  action               String   @db.VarChar(50)
+  pharmacistId         String?  @map("pharmacist_id") @db.Uuid
+  timestamp            DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([reservationId], name: "idx_audit_reservation_id")
+  @@index([storeId], name: "idx_audit_store_id")
+  @@index([timestamp], name: "idx_audit_timestamp")
+  @@map("reservation_compliance_audit_logs")
+}
