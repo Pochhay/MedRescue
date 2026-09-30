@@ -19,7 +19,7 @@ CREATE TABLE "users" (
     "email" VARCHAR(255) NOT NULL UNIQUE,
     "password_hash" VARCHAR(255) NOT NULL,
     "role" "Role" NOT NULL DEFAULT 'CUSTOMER',
-    "reliability_score" INT NOT NULL DEFAULT 100,
+    "reliability_score" INT NOT NULL DEFAULT 100 CHECK ("reliability_score" >= 0 AND "reliability_score" <= 100),
     "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT NOW(),
     "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT NOW()
 );
@@ -111,13 +111,15 @@ CREATE TABLE "inventory_batches" (
     "product_id" UUID NOT NULL REFERENCES "products"("id") ON DELETE RESTRICT,
     "batch_lot" VARCHAR(100) NOT NULL,
     "expiry_date" DATE NOT NULL,
+    "total_stock" INT NOT NULL DEFAULT 0 CHECK ("total_stock" >= 0),
     "available_stock" INT NOT NULL DEFAULT 0 CHECK ("available_stock" >= 0),
     "held_stock" INT NOT NULL DEFAULT 0 CHECK ("held_stock" >= 0),
     "unit_cost" DECIMAL(10, 2) NOT NULL,
     "current_discount_price" DECIMAL(10, 2) NOT NULL,
     "status" "InventoryStatus" NOT NULL DEFAULT 'ACTIVE',
     "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT NOW(),
-    "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT NOW()
+    "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT NOW(),
+    CONSTRAINT chk_inventory_batches_stock_balance CHECK ("available_stock" + "held_stock" <= "total_stock")
 );
 
 CREATE INDEX "idx_inventory_batches_store_id" ON "inventory_batches"("store_id");

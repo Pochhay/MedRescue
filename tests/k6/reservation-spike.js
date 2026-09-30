@@ -20,18 +20,18 @@ export const options = {
   thresholds: {
     'http_req_duration': ['p(95)<200'], // 95% latency SLA < 200ms
     'server_errors': ['count==0'],       // Zero 500 errors allowed
+    'successful_reservations': [`count<=${__ENV.INITIAL_STOCK || 1}`], // Exactly or at most initial stock
   },
 };
 
-const BASE_URL = __ENV.BASE_URL || 'http://localhost:3000/api';
-const LISTING_ID = __ENV.LISTING_ID || '00000000-0000-0000-0000-000000000001';
+const BASE_URL = __ENV.BASE_URL || 'http://localhost:3000/api/v1';
+const LISTING_ID = __ENV.LISTING_ID || '1d830f87-3532-4752-9599-4d6910a9058b';
 const INITIAL_STOCK = __ENV.INITIAL_STOCK ? parseInt(__ENV.INITIAL_STOCK, 10) : 1;
 
 export default function () {
   const payload = JSON.stringify({
-    listingId: LISTING_ID,
+    inventoryBatchId: LISTING_ID,
     quantity: 1,
-    customerId: `user-vu-${__VU}-${Date.now()}`,
   });
 
   const params = {
@@ -60,6 +60,6 @@ export default function () {
   });
 }
 
-export function teardown() {
-  console.log(`[k6 Teardown] Verifying concurrency invariants for initial stock: ${INITIAL_STOCK}`);
+export function teardown(data) {
+  console.log(`[k6 Teardown] Concurrency test complete. Initial stock: ${INITIAL_STOCK}`);
 }

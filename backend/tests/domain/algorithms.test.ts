@@ -1,53 +1,12 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-
-// Pure algorithm implementations adhering strictly to docs/specs/algorithms.md
-
-export function calculateClampedDecay(
-  deltaT: number,
-  deltaTSafe: number,
-  deltaTWindow: number = 90,
-  dMin: number = 0.20,
-  dMax: number = 0.75,
-  gamma: number = 1.8
-): number {
-  const deltaTClamped = Math.min(deltaTWindow, Math.max(deltaTSafe, deltaT));
-  const ratio = (deltaTClamped - deltaTSafe) / (deltaTWindow - deltaTSafe);
-  const discount = dMin + (dMax - dMin) * Math.pow(1 - ratio, gamma);
-  return Math.round(discount * 1000) / 1000;
-}
-
-export function evaluateTSSG(
-  remainingDays: number,
-  categoryCutoffDays: number,
-  quantity: number = 1
-): { eligible: boolean; code?: string } {
-  if (quantity !== 1) {
-    return { eligible: false, code: 'ERR_QUANTITY_LIMIT_EXCEEDED' };
-  }
-  if (remainingDays <= categoryCutoffDays) {
-    return { eligible: false, code: 'ERR_TSSG_VIOLATION' };
-  }
-  return { eligible: true };
-}
-
-export function calculateGeospatialScore(
-  distanceMeters: number,
-  radiusMeters: number,
-  discountRate: number,
-  storeReliability: number,
-  w1: number = 0.45,
-  w2: number = 0.35,
-  w3: number = 0.20
-): number {
-  if (distanceMeters > radiusMeters) {
-    return 0; // Guardrail: outside bounding radius
-  }
-  const proximityFactor = Math.max(0, 1.0 - distanceMeters / radiusMeters);
-  const normalizedRel = Math.min(1.0, Math.max(0.0, storeReliability));
-  const score = w1 * proximityFactor + w2 * discountRate + w3 * normalizedRel;
-  return Math.round(score * 1000) / 1000;
-}
+import {
+  calculateClampedDecay,
+  calculateListingPrice,
+  evaluateTSSG,
+  calculateGeospatialScore,
+  daysUntilExpiry,
+} from '../../src/domain/index.ts';
 
 describe('Domain Algorithms & Mathematical Guardrails Test Suite', () => {
   describe('Dynamic Markdown Decay Function', () => {
@@ -76,28 +35,74 @@ describe('Domain Algorithms & Mathematical Guardrails Test Suite', () => {
       assert.equal(discount, 0.75);
       assert.equal(Number.isNaN(discount), false);
     });
+
+    it('should correctly calculate dynamic listing price from base price', () => {
+      const listingPrice = calculateListingPrice(5.00, 0.55);
+      assert.equal(listingPrice, 2.25);
+    });
   });
 
   describe('TSSG Gatekeeper Enforcement', () => {
-    it('should permit Cat A Oral OTC with 31 days shelf-life', () => {
-      const result = evaluateTSSG(31, 30, 1);
+    it('should permit Cat A Oral OTC when remaining days > category safety buffer', () => {
+      const result = evaluateTSSG({
+        remainingDays: 31,
+        categorySafetyDays: 30,
+        courseDays: 0,
+        quantity: 1,
+      });
       assert.equal(result.eligible, true);
     });
 
     it('should reject Cat A Oral OTC at exact 30 days cutoff boundary', () => {
-      const result = evaluateTSSG(30, 30, 1);
+      const result = evaluateTSSG({
+        remainingDays: 30,
+        categorySafetyDays: 30,
+        courseDays: 0,
+        quantity: 1,
+      });
       assert.equal(result.eligible, false);
       assert.equal(result.code, 'ERR_TSSG_VIOLATION');
     });
 
+    it('should evaluate safety threshold using (courseDays * Q + categorySafetyDays)', () => {
+      // 7-day course + 30-day safety buffer = 37 days threshold
+      const rejected = evaluateTSSG({
+        remainingDays: 35,
+        categorySafetyDays: 30,
+        courseDays: 7,
+        quantity: 1,
+      });
+      assert.equal(rejected.eligible, false);
+      assert.equal(rejected.thresholdDays, 37);
+
+      const approved = evaluateTSSG({
+        remainingDays: 38,
+        categorySafetyDays: 30,
+        courseDays: 7,
+        quantity: 1,
+      });
+      assert.equal(approved.eligible, true);
+      assert.equal(approved.thresholdDays, 37);
+    });
+
     it('should reject Cat B Eye drops with 59 days shelf-life (requires 60d)', () => {
-      const result = evaluateTSSG(59, 60, 1);
+      const result = evaluateTSSG({
+        remainingDays: 59,
+        categorySafetyDays: 60,
+        courseDays: 0,
+        quantity: 1,
+      });
       assert.equal(result.eligible, false);
       assert.equal(result.code, 'ERR_TSSG_VIOLATION');
     });
 
     it('should block purchase with quantity Q > 1 regardless of shelf-life', () => {
-      const result = evaluateTSSG(60, 30, 2);
+      const result = evaluateTSSG({
+        remainingDays: 60,
+        categorySafetyDays: 30,
+        courseDays: 0,
+        quantity: 2,
+      });
       assert.equal(result.eligible, false);
       assert.equal(result.code, 'ERR_QUANTITY_LIMIT_EXCEEDED');
     });
@@ -105,18 +110,28 @@ describe('Domain Algorithms & Mathematical Guardrails Test Suite', () => {
 
   describe('Multi-Objective Geospatial Proximity Scoring', () => {
     it('should calculate balanced score for deal within radius', () => {
-      // 1000m out of 5000m, 50% discount, 90% store reliability
       const score = calculateGeospatialScore(1000, 5000, 0.50, 0.90);
-      // w1 * (1 - 1000/5000) = 0.45 * 0.8 = 0.36
-      // w2 * 0.50 = 0.35 * 0.5 = 0.175
-      // w3 * 0.90 = 0.20 * 0.9 = 0.18
-      // sum = 0.715
       assert.equal(score, 0.715);
     });
 
     it('should return 0 for items beyond radius (bounding box guard)', () => {
       const score = calculateGeospatialScore(5500, 5000, 0.75, 1.0);
       assert.equal(score, 0);
+    });
+  });
+
+  describe('Date-only Timezone Arithmetic', () => {
+    it('should calculate calendar day difference regardless of time-of-day', () => {
+      const expiry = '2026-10-25';
+      const now = '2026-09-18';
+      const days = daysUntilExpiry(expiry, now);
+      assert.equal(days, 37);
+    });
+
+    it('should evaluate to 0 if expiry is today', () => {
+      const today = '2026-09-30';
+      const days = daysUntilExpiry(today, today);
+      assert.equal(days, 0);
     });
   });
 });

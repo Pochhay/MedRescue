@@ -11,14 +11,16 @@ import {
 
 describe('Zod Contracts Test Suite', () => {
   describe('Auth Contracts', () => {
-    it('should validate compliant user registration', () => {
+    it('should validate compliant user registration (assigns customer on server)', () => {
       const valid = {
-        email: 'pharmacist@centralmed.com',
+        email: 'customer@centralmed.com',
         password: 'Password123!',
-        role: 'STORE_STAFF',
       };
       const result = RegisterUserSchema.safeParse(valid);
       assert.equal(result.success, true);
+      if (result.success) {
+        assert.equal((result.data as Record<string, unknown>).role, undefined);
+      }
     });
 
     it('should reject weak password lacking uppercase letter', () => {

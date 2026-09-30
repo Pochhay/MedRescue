@@ -1,35 +1,65 @@
 ### MedRescue API Test Suite (REST Client / Bruno compatible)
-@baseUrl = http://localhost:3000/api
-@authToken = test-jwt-token-pharmacy-staff
-@listingId = 00000000-0000-0000-0000-000000000001
+@baseUrl = http://localhost:3000/api/v1
+@authToken = test-jwt-token-customer
+@staffToken = test-jwt-token-pharmacy-staff
+@batchId = 1d830f87-3532-4752-9599-4d6910a9058b
+@reservationId = c56a4180-65aa-42ec-a945-5fd21dec0538
+@storeId = e2a149b8-89c6-43f1-b9b5-6a7501b4c9e1
 
 ### 1. Health Check
 GET {{baseUrl}}/health
 Accept: application/json
 
-### 2. Search Nearby Liquidations (PostGIS ST_DWithin + Dynamic Markdown)
-GET {{baseUrl}}/listings/search?lat=11.5564&lng=104.9282&radius=5000&courseDurationDays=5
-Authorization: Bearer {{authToken}}
+### 2. User Authentication (Registration)
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "customer@example.com",
+  "password": "Password123!"
+}
+
+### 3. User Authentication (Login)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "customer@example.com",
+  "password": "Password123!"
+}
+
+### 4. Search Nearby Liquidations (PostGIS ST_DWithin + Dynamic Markdown)
+GET {{baseUrl}}/listings/search?lat=11.5564&lng=104.9282&radius=5000&minDiscount=0.20
 Accept: application/json
 
-### 3. Create Atomic Hold / Reservation (Single Unit Spike Test)
+### 5. Create Atomic Hold / Reservation (Enforced Q = 1)
 POST {{baseUrl}}/reservations
 Authorization: Bearer {{authToken}}
 Content-Type: application/json
 
 {
-  "listingId": "{{listingId}}",
-  "quantity": 1,
-  "customerId": "user-cust-12345"
+  "inventoryBatchId": "{{batchId}}",
+  "quantity": 1
 }
 
-### 4. Offline / Counter Token Redemption (HMAC Validation)
-POST {{baseUrl}}/reservations/redeem
-Authorization: Bearer {{authToken}}
+### 6. Counter Token Redemption Verification
+POST {{baseUrl}}/redemptions/verify
+Authorization: Bearer {{staffToken}}
 Content-Type: application/json
 
 {
-  "reservationId": "res-98765",
-  "qrPayloadToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-  "scannedAt": "2026-09-08T15:30:00.000Z"
+  "reservationId": "{{reservationId}}",
+  "qrPayload": {
+    "rid": "{{reservationId}}",
+    "sid": "{{storeId}}",
+    "bid": "{{batchId}}",
+    "qty": 1,
+    "exp": 1790100900
+  },
+  "signature": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 }
+
+### 7. Cancel Reservation (Restore Stock)
+POST {{baseUrl}}/reservations/{{reservationId}}/cancel
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
