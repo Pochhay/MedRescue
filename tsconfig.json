@@ -9,6 +9,7 @@
     "esModuleInterop": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
+    "typeRoots": ["./backend/node_modules/@types"],
     "types": ["node"]
   },
   "include": ["backend/src/**/*", "backend/tests/**/*"]
