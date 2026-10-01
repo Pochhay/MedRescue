@@ -5,6 +5,7 @@ import { AppError } from '../middlewares/error.middleware.ts';
 import { daysUntilExpiry } from '../domain/dates.ts';
 import { evaluateTSSG } from '../domain/tssg.ts';
 import { calculateClampedDecay, calculateListingPrice } from '../domain/pricing.ts';
+import { reservationEventHub } from './events.service.ts';
 import type {
   CreateReservationInput,
   ReservationResponse,
@@ -178,6 +179,13 @@ export class ReservationService {
         WHERE id = ${reservation.inventoryBatchId}::uuid;
       `;
     });
+
+    reservationEventHub.notifyReservationUpdated({
+      event: 'CANCELLED',
+      reservationId,
+      status: 'CANCELLED_BY_USER',
+      message: 'Reservation cancelled by customer. Stock restored.',
+    });
   }
 
   /**
@@ -211,7 +219,7 @@ export class ReservationService {
     }
 
     // 3. Atomically Transition Status to FULFILLED and append Compliance Audit Log
-    return await prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx) => {
       const reservation = await tx.reservation.findUnique({
         where: { id: reservationId },
         include: {
@@ -269,14 +277,24 @@ export class ReservationService {
       });
 
       return {
-        status: 'FULFILLED',
+        status: 'FULFILLED' as const,
         productName: reservation.inventoryBatch.product.name,
         batchLot: reservation.inventoryBatch.batchLot,
-        quantity: 1,
+        quantity: 1 as const,
         fulfilledAt: fulfilledAt.toISOString(),
         message: 'Redemption verified and successfully recorded.',
       };
     });
+
+    reservationEventHub.notifyReservationUpdated({
+      event: 'FULFILLED',
+      reservationId,
+      status: 'FULFILLED',
+      fulfilledAt: result.fulfilledAt,
+      message: 'Medication collected and verified at pharmacy counter.',
+    });
+
+    return result;
   }
 
   static async getReservationById(userId: string, reservationId: string) {

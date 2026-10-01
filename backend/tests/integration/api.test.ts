@@ -13,12 +13,26 @@ describe('MedRescue End-to-End API Integration Test Suite', () => {
   let qrPayload: any;
   let qrSignature: string;
 
+  const testCustomerEmail = `integration.${Date.now()}@test.com`;
+
+  const cleanupTestRecords = async () => {
+    await prisma.complianceAuditLog.deleteMany({});
+    await prisma.reservation.deleteMany({});
+    await prisma.user.deleteMany({
+      where: { email: { contains: 'integration.' } },
+    });
+  };
+
   before(async () => {
-    // Pick an active batch with available stock from the seeded database
+    await cleanupTestRecords();
+
+    // Pick an active TSSG-compliant batch with available stock from the seeded database
     const batch = await prisma.inventoryBatch.findFirst({
       where: {
         status: 'ACTIVE',
         availableStock: { gt: 5 },
+        product: { category: { code: 'CAT_A' } },
+        expiryDate: { gt: new Date(Date.now() + 45 * 24 * 60 * 60 * 1000) },
       },
       include: { product: true, store: true },
     });
@@ -27,18 +41,7 @@ describe('MedRescue End-to-End API Integration Test Suite', () => {
   });
 
   after(async () => {
-    // Cleanup created test records
-    if (activeReservationId) {
-      await prisma.complianceAuditLog.deleteMany({
-        where: { reservationId: activeReservationId },
-      });
-      await prisma.reservation.deleteMany({
-        where: { id: activeReservationId },
-      });
-    }
-    await prisma.user.deleteMany({
-      where: { email: { in: ['integration.customer@test.com'] } },
-    });
+    await cleanupTestRecords();
     await disconnectPrisma();
   });
 
@@ -53,13 +56,13 @@ describe('MedRescue End-to-End API Integration Test Suite', () => {
     const res = await request(app)
       .post('/api/v1/auth/register')
       .send({
-        email: 'integration.customer@test.com',
+        email: testCustomerEmail,
         password: 'ValidPassword123!',
       });
 
     assert.equal(res.status, 201);
     assert.equal(res.body.success, true);
-    assert.equal(res.body.data.user.email, 'integration.customer@test.com');
+    assert.equal(res.body.data.user.email, testCustomerEmail);
     assert.equal(res.body.data.user.role, 'CUSTOMER');
     assert.equal(res.body.data.user.reliabilityScore, 100);
     assert.ok(res.body.data.accessToken);
@@ -72,7 +75,7 @@ describe('MedRescue End-to-End API Integration Test Suite', () => {
     const res = await request(app)
       .post('/api/v1/auth/login')
       .send({
-        email: 'integration.customer@test.com',
+        email: testCustomerEmail,
         password: 'ValidPassword123!',
       });
 
@@ -240,12 +243,18 @@ describe('MedRescue End-to-End API Integration Test Suite', () => {
   test('LeaseExpirationWorker - Reclaim Expired Reservation with SKIP LOCKED', async () => {
     const { leaseWorker } = await import('../../src/workers/lease.worker.ts');
 
+    // Pick a fresh active batch with stock
+    const workerBatch = await prisma.inventoryBatch.findFirst({
+      where: { status: 'ACTIVE', availableStock: { gt: 5 } },
+    });
+    assert.ok(workerBatch);
+
     // Create an expired reservation hold in the past
     const expiredRes = await prisma.reservation.create({
       data: {
         userId: customerId,
-        inventoryBatchId: targetBatchId,
-        storeId: (await prisma.inventoryBatch.findUnique({ where: { id: targetBatchId } }))!.storeId,
+        inventoryBatchId: workerBatch.id,
+        storeId: workerBatch.storeId,
         reservedQuantity: 1,
         unitPriceAtHold: 2.50,
         status: 'HELD',
@@ -259,11 +268,11 @@ describe('MedRescue End-to-End API Integration Test Suite', () => {
       UPDATE inventory_batches
       SET available_stock = available_stock - 1,
           held_stock = held_stock + 1
-      WHERE id = ${targetBatchId}::uuid;
+      WHERE id = ${workerBatch.id}::uuid;
     `;
 
     const beforeStock = await prisma.inventoryBatch.findUnique({
-      where: { id: targetBatchId },
+      where: { id: workerBatch.id },
     });
     const beforeUser = await prisma.user.findUnique({
       where: { id: customerId },
@@ -281,7 +290,7 @@ describe('MedRescue End-to-End API Integration Test Suite', () => {
 
     // Verify stock restoration
     const afterStock = await prisma.inventoryBatch.findUnique({
-      where: { id: targetBatchId },
+      where: { id: workerBatch.id },
     });
     assert.equal(afterStock!.availableStock, beforeStock!.availableStock + 1);
     assert.equal(afterStock!.heldStock, beforeStock!.heldStock - 1);
@@ -294,5 +303,118 @@ describe('MedRescue End-to-End API Integration Test Suite', () => {
 
     // Clean up
     await prisma.reservation.delete({ where: { id: expiredRes.id } });
+  });
+
+  test('GET /api/v1/reservations/:id/stream - SSE connection and initial countdown state delivery', async () => {
+    // Pick an active TSSG-compliant batch with available stock
+    const streamBatch = await prisma.inventoryBatch.findFirst({
+      where: {
+        status: 'ACTIVE',
+        availableStock: { gt: 5 },
+        product: { category: { code: 'CAT_A' } },
+        expiryDate: { gt: new Date(Date.now() + 45 * 24 * 60 * 60 * 1000) },
+      },
+    });
+    assert.ok(streamBatch);
+
+    // Create a new fresh reservation to stream
+    const resvRes = await request(app)
+      .post('/api/v1/reservations')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({ inventoryBatchId: streamBatch.id, quantity: 1 });
+
+    assert.equal(resvRes.status, 201);
+    const streamResvId = resvRes.body.data.reservation.id;
+
+    // Test SSE endpoint with query token parameter and once=true
+    const res = await request(app)
+      .get(`/api/v1/reservations/${streamResvId}/stream?token=${customerToken}&once=true`);
+
+    assert.equal(res.status, 200);
+    assert.equal(res.headers['content-type'], 'text/event-stream');
+    assert.ok(res.text.includes('INITIAL_STATE'));
+    assert.ok(res.text.includes(streamResvId));
+
+    // Cleanup
+    await prisma.reservation.delete({ where: { id: streamResvId } });
+    await prisma.$executeRaw`
+      UPDATE inventory_batches
+      SET available_stock = available_stock + 1, held_stock = held_stock - 1
+      WHERE id = ${streamBatch.id}::uuid;
+    `;
+  });
+
+  test('POST /api/v1/inventory/ingest - Pharmacist ingests batch with TSSG approval', async () => {
+    // Find a valid active product (e.g. Paracetamol)
+    const product = await prisma.product.findFirst({
+      where: { barcode: '884123456701' },
+    });
+    assert.ok(product);
+
+    // 45 days in future (compliant for Category A oral OTC > 30d)
+    const expiryDate = new Date(Date.now() + 45 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+
+    const res = await request(app)
+      .post('/api/v1/inventory/ingest')
+      .set('Authorization', `Bearer ${staffToken}`)
+      .send({
+        productId: product.id,
+        batchLot: 'LOT-TEST-INGEST-01',
+        expiryDate,
+        stockCount: 25,
+        unitCost: 1.50,
+      });
+
+    assert.equal(res.status, 201);
+    assert.equal(res.body.success, true);
+    assert.ok(res.body.data.batchId);
+    assert.equal(res.body.data.status, 'ACTIVE');
+    assert.ok(res.body.data.discountRate >= 0.20);
+    assert.ok(res.body.data.currentDiscountPrice < res.body.data.initialPrice);
+
+    // Clean up created batch
+    await prisma.inventoryBatch.delete({ where: { id: res.body.data.batchId } });
+  });
+
+  test('POST /api/v1/inventory/ingest - Reject batch violating TSSG safety shelf-life', async () => {
+    const product = await prisma.product.findFirst({
+      where: { barcode: '884123456701' }, // Category A requires 30d + 5d course = 35d
+    });
+    assert.ok(product);
+
+    // Only 15 days in future (violates 35d minimum safe shelf life)
+    const unsafeExpiry = new Date(Date.now() + 15 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+
+    const res = await request(app)
+      .post('/api/v1/inventory/ingest')
+      .set('Authorization', `Bearer ${staffToken}`)
+      .send({
+        productId: product.id,
+        batchLot: 'LOT-TEST-UNSAFE',
+        expiryDate: unsafeExpiry,
+        stockCount: 10,
+        unitCost: 1.00,
+      });
+
+    assert.equal(res.status, 422);
+    assert.equal(res.body.success, false);
+    assert.equal(res.body.error.code, 'TSSG_VIOLATION');
+  });
+
+  test('GET /api/v1/inventory/batches - Retrieve store batches for staff portal', async () => {
+    const res = await request(app)
+      .get('/api/v1/inventory/batches')
+      .set('Authorization', `Bearer ${staffToken}`);
+
+    assert.equal(res.status, 200);
+    assert.equal(res.body.success, true);
+    assert.ok(Array.isArray(res.body.data));
+    assert.ok(res.body.data.length > 0);
+    assert.ok(res.body.data[0].productName);
+    assert.ok(res.body.data[0].availableStock >= 0);
   });
 });

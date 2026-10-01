@@ -5,6 +5,7 @@ import { authRouter } from './routes/auth.routes.ts';
 import { dealRouter } from './routes/deal.routes.ts';
 import { reservationRouter } from './routes/reservation.routes.ts';
 import { redemptionRouter } from './routes/redemption.routes.ts';
+import { inventoryRouter } from './routes/inventory.routes.ts';
 import { errorHandler } from './middlewares/error.middleware.ts';
 
 export const app = express();
@@ -29,6 +30,7 @@ app.use('/api/v1/auth', authRouter);
 app.use('/api/v1/deals', dealRouter);
 app.use('/api/v1/reservations', reservationRouter);
 app.use('/api/v1/counter', redemptionRouter);
+app.use('/api/v1/inventory', inventoryRouter);
 
 // Centralized error handling
 app.use(errorHandler);

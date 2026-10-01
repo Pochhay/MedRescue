@@ -1,4 +1,5 @@
 import { prisma } from '../db/prisma.ts';
+import { reservationEventHub } from '../services/events.service.ts';
 
 interface ExpiredReservationRow {
   id: string;
@@ -51,7 +52,7 @@ export class LeaseExpirationWorker {
           await tx.$executeRaw`
             UPDATE inventory_batches
             SET available_stock = available_stock + ${row.reserved_quantity},
-                held_stock = held_stock - ${row.reserved_quantity},
+                held_stock = GREATEST(0, held_stock - ${row.reserved_quantity}),
                 updated_at = NOW()
             WHERE id = ${row.inventory_batch_id}::uuid;
           `;
@@ -66,6 +67,17 @@ export class LeaseExpirationWorker {
         }
 
         console.log(`[LeaseWorker] Reclaimed ${expiredRows.length} expired reservation lease(s).`);
+
+        // Emit real-time expiration notifications to connected clients
+        for (const row of expiredRows) {
+          reservationEventHub.notifyReservationUpdated({
+            event: 'EXPIRED',
+            reservationId: row.id,
+            status: 'EXPIRED_RELEASED',
+            message: 'Reservation hold expired. Item restored to public catalog.',
+          });
+        }
+
         return expiredRows.length;
       });
     } catch (err) {
