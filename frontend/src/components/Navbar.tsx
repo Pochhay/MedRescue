@@ -69,8 +69,9 @@ export default function Navbar({ radius, onRadiusChange }: NavbarProps) {
                 <span className="font-extrabold text-lg tracking-tight bg-gradient-to-r from-cyan-400 via-teal-300 to-emerald-400 bg-clip-text text-transparent">
                   MedRescue
                 </span>
-                <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-cyan-950 text-cyan-400 border border-cyan-800/60">
-                  BOPIS
+                <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-emerald-950/80 text-emerald-400 border border-emerald-800/60 inline-flex items-center gap-1 shadow-[0_0_10px_rgba(16,185,129,0.2)]">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
+                  BOPIS Clearance
                 </span>
               </div>
               <p className="text-[10px] text-slate-400 font-medium">Algorithmic Waste Mitigation</p>

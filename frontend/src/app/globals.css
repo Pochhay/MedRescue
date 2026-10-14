@@ -2,34 +2,67 @@
 @import "leaflet/dist/leaflet.css";
 
 :root {
-  --background: #090d16;
+  --background: #0b0f19;
   --foreground: #f1f5f9;
+  --surface-low: #171b26;
+  --surface-container: #1c1f2a;
+  --surface-high: #262a35;
   --primary: #0ea5e9;
-  --primary-hover: #0284c7;
-  --emerald-accent: #10b981;
-  --amber-accent: #f59e0b;
-  --rose-accent: #f43f5e;
+  --primary-glow: #38bdf8;
+  --secondary: #10b981;
+  --tertiary: #f43f5e;
+  --amber: #f59e0b;
 }
 
 body {
   background-color: #0b0f19;
   color: #f3f4f6;
-  font-family: var(--font-sans), system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  font-family: var(--font-plus-jakarta), system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   overflow-x: hidden;
+}
+
+/* Tabular figures for telemetry, prices, and clocks */
+.tabular-nums,
+.font-mono {
+  font-family: var(--font-mono), monospace;
+  font-feature-settings: "tnum" 1, "cv05" 1, "ss01" 1;
+}
+
+/* Obsidian Clinical Glassmorphism & Elevation */
+.obsidian-card {
+  background: rgba(30, 41, 59, 0.65);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(51, 65, 85, 0.6);
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.obsidian-card:hover {
+  border-color: rgba(14, 165, 233, 0.5);
+  box-shadow: 0 10px 30px -10px rgba(14, 165, 233, 0.15);
+}
+
+/* Ambient Telemetry Glows */
+.critical-urgency-glow {
+  box-shadow: 0 0 20px -5px rgba(244, 63, 94, 0.35);
+  border-color: rgba(244, 63, 94, 0.6) !important;
+}
+
+.primary-interactive-glow {
+  box-shadow: 0 0 16px -2px rgba(14, 165, 233, 0.4);
+}
+
+.pickup-reserved-glow {
+  box-shadow: 0 0 24px -4px rgba(16, 185, 129, 0.25);
 }
 
 /* Custom Leaflet Map styling */
 .leaflet-container {
   width: 100%;
   height: 100%;
-  border-radius: 1rem;
+  border-radius: 1.25rem;
   background-color: #0b1120 !important;
   z-index: 10;
-}
-
-/* Custom dark tile filter for OpenStreetMap */
-.dark-tiles .leaflet-tile {
-  filter: brightness(0.65) invert(1) contrast(3) hue-rotate(200deg) saturate(0.3) brightness(0.75);
 }
 
 /* Price tag custom Leaflet marker */
@@ -41,24 +74,25 @@ body {
 .price-pill-marker {
   display: flex;
   align-items: center;
-  gap: 4px;
-  background: linear-gradient(135deg, #0284c7, #0369a1);
+  gap: 5px;
+  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
   color: #ffffff;
-  padding: 4px 8px;
+  padding: 4px 10px;
   border-radius: 9999px;
   font-weight: 700;
   font-size: 11px;
-  letter-spacing: -0.025em;
-  box-shadow: 0 4px 14px rgba(2, 132, 199, 0.45), 0 0 0 2px rgba(255, 255, 255, 0.2);
+  letter-spacing: -0.02em;
+  font-feature-settings: "tnum" 1;
+  box-shadow: 0 4px 16px rgba(2, 132, 199, 0.5), 0 0 0 1.5px rgba(255, 255, 255, 0.2);
   white-space: nowrap;
-  transition: all 0.2s ease-in-out;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   cursor: pointer;
 }
 
 .price-pill-marker:hover, .price-pill-marker.active {
-  transform: scale(1.18) translateY(-2px);
-  background: linear-gradient(135deg, #10b981, #059669);
-  box-shadow: 0 6px 20px rgba(16, 185, 129, 0.6), 0 0 0 2px #ffffff;
+  transform: scale(1.15) translateY(-2px);
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  box-shadow: 0 8px 24px rgba(16, 185, 129, 0.6), 0 0 0 2px #ffffff;
   z-index: 1000;
 }
 
@@ -68,34 +102,34 @@ body {
   justify-content: center;
   width: 22px;
   height: 22px;
-  background: #3b82f6;
+  background: #0ea5e9;
   border: 3px solid #ffffff;
   border-radius: 50%;
-  box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.4), 0 0 15px rgba(59, 130, 246, 0.8);
+  box-shadow: 0 0 0 4px rgba(14, 165, 233, 0.4), 0 0 15px rgba(14, 165, 233, 0.8);
   animation: pulse-ring 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
 }
 
 @keyframes pulse-ring {
   0% {
-    box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.7), 0 0 15px rgba(59, 130, 246, 0.8);
+    box-shadow: 0 0 0 0 rgba(14, 165, 233, 0.7), 0 0 15px rgba(14, 165, 233, 0.8);
   }
   70% {
-    box-shadow: 0 0 0 14px rgba(59, 130, 246, 0), 0 0 15px rgba(59, 130, 246, 0);
+    box-shadow: 0 0 0 14px rgba(14, 165, 233, 0), 0 0 15px rgba(14, 165, 233, 0);
   }
   100% {
-    box-shadow: 0 0 0 0 rgba(59, 130, 246, 0), 0 0 15px rgba(59, 130, 246, 0);
+    box-shadow: 0 0 0 0 rgba(14, 165, 233, 0), 0 0 15px rgba(14, 165, 233, 0);
   }
 }
 
 /* Glassmorphism popups */
 .leaflet-popup-content-wrapper {
-  background: rgba(15, 23, 42, 0.92) !important;
-  backdrop-filter: blur(12px) !important;
-  -webkit-backdrop-filter: blur(12px) !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
-  border-radius: 0.875rem !important;
+  background: rgba(17, 24, 39, 0.95) !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  border: 1px solid rgba(56, 189, 248, 0.3) !important;
+  border-radius: 1rem !important;
   color: #f1f5f9 !important;
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.6), 0 8px 10px -6px rgba(0, 0, 0, 0.5) !important;
+  box-shadow: 0 20px 30px -10px rgba(0, 0, 0, 0.8) !important;
   padding: 0 !important;
 }
 
@@ -105,15 +139,15 @@ body {
 }
 
 .leaflet-popup-tip {
-  background: rgba(15, 23, 42, 0.92) !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  background: rgba(17, 24, 39, 0.95) !important;
+  border: 1px solid rgba(56, 189, 248, 0.3) !important;
 }
 
 /* Native dialog backdrop blur */
 dialog::backdrop {
-  background: rgba(3, 7, 18, 0.78);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: rgba(3, 7, 18, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 /* Custom sleek scrollbar */
@@ -122,12 +156,12 @@ dialog::backdrop {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: rgba(15, 23, 42, 0.6);
+  background: #0f131d;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(100, 116, 139, 0.4);
+  background: #313540;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.7);
+  background: #89ceff;
 }

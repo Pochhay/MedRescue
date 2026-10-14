@@ -213,6 +213,21 @@ export default function CustomerDiscoveryPage() {
               activeTab === 'map' ? 'hidden lg:flex' : 'flex'
             }`}
           >
+            {/* Telemetry Header */}
+            <div className="flex items-center justify-between pb-2 mb-1 shrink-0 border-b border-slate-800/80">
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                <h2 className="font-bold text-xs sm:text-sm text-slate-100">
+                  {filteredDeals.length} Clearance Lines in Radius
+                </h2>
+              </div>
+              <div className="text-xs text-slate-400 flex items-center gap-1">
+                <span className="px-2 py-0.5 rounded-full bg-cyan-950/80 text-cyan-400 border border-cyan-800/60 font-mono text-[10px] font-semibold">
+                  ST_DWithin {radius / 1000}km
+                </span>
+              </div>
+            </div>
+
             {loading ? (
               <div className="space-y-4 py-8">
                 {[1, 2, 3].map((i) => (
