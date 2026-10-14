@@ -220,6 +220,19 @@ export const api = {
   },
 
   // Auth
+  async register(email: string, password: string): Promise<{ token: string; user: UserProfile }> {
+    const res = await request<any>('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    });
+    const payload = res.data || res;
+    const token = payload.accessToken || payload.token;
+    if (token) {
+      setStoredToken(token);
+    }
+    return { token, user: payload.user };
+  },
+
   async login(email: string, password: string): Promise<{ token: string; user: UserProfile }> {
     const res = await request<any>('/auth/login', {
       method: 'POST',

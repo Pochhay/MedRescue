@@ -215,8 +215,17 @@ export default function Navbar({ radius, onRadiusChange, onOpenHolds, holdsCount
                   </button>
                 </div>
 
-                {user && (
-                  <div className="mt-2 pt-2 border-t border-slate-800">
+                <div className="mt-2 pt-2 border-t border-slate-800 space-y-1">
+                  <Link
+                    href="/login"
+                    onClick={() => setShowAuthMenu(false)}
+                    className="w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs text-cyan-400 hover:bg-cyan-950/40 transition-colors font-medium"
+                  >
+                    <UserCheck className="w-3.5 h-3.5" />
+                    {user ? 'Account Details & Sign Out' : 'Customer Sign In / Register'}
+                  </Link>
+
+                  {user && (
                     <button
                       onClick={handleLogout}
                       className="w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs text-rose-400 hover:bg-rose-950/40 transition-colors"
@@ -224,8 +233,8 @@ export default function Navbar({ radius, onRadiusChange, onOpenHolds, holdsCount
                       <LogOut className="w-3.5 h-3.5" />
                       Sign Out
                     </button>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
             )}
           </div>
