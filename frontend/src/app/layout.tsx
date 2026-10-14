@@ -30,6 +30,8 @@ export const viewport: Viewport = {
   themeColor: "#0b0f19",
 };
 
+import ServiceWorkerRegistration from "@/components/ServiceWorkerRegistration";
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -41,6 +43,7 @@ export default function RootLayout({
       className={`${plusJakartaSans.variable} ${jetbrainsMono.variable} h-full antialiased dark`}
     >
       <body className="min-h-full flex flex-col bg-[#0b0f19] text-slate-100 antialiased font-sans selection:bg-cyan-500/30 selection:text-cyan-200">
+        <ServiceWorkerRegistration />
         {children}
       </body>
     </html>
