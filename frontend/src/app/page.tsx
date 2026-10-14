@@ -5,6 +5,7 @@ import Navbar from '../components/Navbar';
 import DealCard from '../components/DealCard';
 import DiscoveryMap from '../components/DiscoveryMap';
 import ReservationModal from '../components/ReservationModal';
+import CustomerHoldsDrawer from '../components/CustomerHoldsDrawer';
 import { api, ListingDealItem, ReservationData, getStoredToken } from '../lib/api';
 import { 
   Search, 
@@ -158,11 +159,28 @@ export default function CustomerDiscoveryPage() {
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Active reservation modal state
+  // Active reservation modal & holds drawer state
   const [selectedDeal, setSelectedDeal] = useState<ListingDealItem | null>(null);
   const [activeReservation, setActiveReservation] = useState<ReservationData | null>(null);
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
+  const [isHoldsDrawerOpen, setIsHoldsDrawerOpen] = useState<boolean>(false);
+  const [holdsCount, setHoldsCount] = useState<number>(0);
   const [reservingBatchId, setReservingBatchId] = useState<string | null>(null);
+
+  // Refresh active holds count
+  const refreshHoldsCount = async () => {
+    try {
+      const list = await api.getMyReservations();
+      const active = list.filter((r) => r.status === 'HELD' && new Date(r.expiresAt).getTime() > Date.now());
+      setHoldsCount(active.length);
+    } catch {
+      // Ignore if not logged in
+    }
+  };
+
+  useEffect(() => {
+    refreshHoldsCount();
+  }, []);
 
   // Fetch deals from backend PostGIS endpoint with graceful offline fallback
   const fetchDeals = async () => {
@@ -240,6 +258,7 @@ export default function CustomerDiscoveryPage() {
       setActiveReservation(reservationData);
       setIsModalOpen(true);
       fetchDeals();
+      refreshHoldsCount();
     } catch (err: any) {
       console.warn('API error, falling back to local 120m reservation hold:', err);
       const deal = deals.find((d) => d.batchId === batchId) || FALLBACK_DEALS[0];
@@ -276,7 +295,13 @@ export default function CustomerDiscoveryPage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#0b0f19]">
-      <Navbar radius={radius} onRadiusChange={setRadius} userCoords={userCoords} />
+      <Navbar
+        radius={radius}
+        onRadiusChange={setRadius}
+        userCoords={userCoords}
+        onOpenHolds={() => setIsHoldsDrawerOpen(true)}
+        holdsCount={holdsCount}
+      />
 
       {/* Main Content Area */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col">
@@ -447,9 +472,28 @@ export default function CustomerDiscoveryPage() {
       <ReservationModal
         reservationData={activeReservation}
         isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
+        onClose={() => {
+          setIsModalOpen(false);
+          refreshHoldsCount();
+        }}
         onCancelled={() => {
           fetchDeals();
+          refreshHoldsCount();
+        }}
+      />
+
+      {/* Customer Active Holds & BOPIS Reservations Drawer */}
+      <CustomerHoldsDrawer
+        isOpen={isHoldsDrawerOpen}
+        onClose={() => setIsHoldsDrawerOpen(false)}
+        onOpenQR={(resData) => {
+          setActiveReservation(resData);
+          setIsModalOpen(true);
+          setIsHoldsDrawerOpen(false);
+        }}
+        onHoldCancelled={() => {
+          fetchDeals();
+          refreshHoldsCount();
         }}
       />
     </div>

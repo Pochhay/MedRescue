@@ -19,9 +19,11 @@ interface NavbarProps {
   radius: number;
   onRadiusChange: (r: number) => void;
   userCoords: { lat: number; lng: number };
+  onOpenHolds?: () => void;
+  holdsCount?: number;
 }
 
-export default function Navbar({ radius, onRadiusChange }: NavbarProps) {
+export default function Navbar({ radius, onRadiusChange, onOpenHolds, holdsCount = 0 }: NavbarProps) {
   const pathname = usePathname();
   const [user, setUser] = useState<UserProfile | null>(null);
   const [showAuthMenu, setShowAuthMenu] = useState(false);
@@ -136,6 +138,23 @@ export default function Navbar({ radius, onRadiusChange }: NavbarProps) {
               <option value={20000} className="bg-slate-900 text-slate-200">20 km</option>
             </select>
           </div>
+
+          {/* My Holds Drawer Trigger */}
+          {onOpenHolds && (
+            <button
+              onClick={onOpenHolds}
+              className="flex items-center gap-1.5 bg-slate-900/90 hover:bg-slate-800/80 border border-slate-800 hover:border-cyan-500/40 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-200 transition-all shadow-sm"
+              title="View your active 120-minute BOPIS reservations"
+            >
+              <ShoppingBag className="w-3.5 h-3.5 text-cyan-400" />
+              <span className="hidden sm:inline">My Holds</span>
+              {holdsCount > 0 ? (
+                <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-cyan-500 text-slate-950 font-bold">
+                  {holdsCount}
+                </span>
+              ) : null}
+            </button>
+          )}
 
           {/* User Profile / Quick Login Dropdown */}
           <div className="relative">

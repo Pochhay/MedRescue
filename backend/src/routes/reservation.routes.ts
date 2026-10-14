@@ -18,6 +18,18 @@ reservationRouter.post('/', requireAuth, validateBody(CreateReservationSchema), 
   }
 });
 
+reservationRouter.get('/', requireAuth, async (req, res, next) => {
+  try {
+    const reservations = await ReservationService.getCustomerReservations(req.user!.id);
+    res.status(200).json({
+      success: true,
+      data: reservations,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 reservationRouter.get('/:id', requireAuth, async (req, res, next) => {
   try {
     const reservationId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;

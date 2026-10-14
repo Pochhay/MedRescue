@@ -55,6 +55,23 @@ export interface ReservationData {
   };
 }
 
+export interface CustomerReservationItem {
+  id: string;
+  inventoryBatchId: string;
+  productName: string;
+  dosageForm?: string;
+  storeId: string;
+  storeName: string;
+  storeAddress: string;
+  reservedQuantity: number;
+  unitPriceAtHold: number;
+  status: 'HELD' | 'FULFILLED' | 'EXPIRED_RELEASED' | 'CANCELLED_BY_USER' | 'VOIDED_BY_STORE';
+  expiresAt: string;
+  qrTokenSignature: string;
+  qrPayload: QRPayload;
+  createdAt: string;
+}
+
 export interface UserProfile {
   id: string;
   email: string;
@@ -146,6 +163,12 @@ export const api = {
   async getReservation(id: string): Promise<ReservationData> {
     const res = await request<any>(`/reservations/${id}`);
     return res.data || res;
+  },
+
+  async getMyReservations(): Promise<CustomerReservationItem[]> {
+    const res = await request<any>('/reservations');
+    const items = Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : []);
+    return items;
   },
 
   async cancelReservation(id: string): Promise<{ success: boolean; message: string }> {

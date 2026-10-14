@@ -330,4 +330,45 @@ export class ReservationService {
       createdAt: reservation.createdAt.toISOString(),
     };
   }
+
+  static async getCustomerReservations(userId: string) {
+    const reservations = await prisma.reservation.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+      include: {
+        inventoryBatch: {
+          include: { product: true },
+        },
+        store: true,
+      },
+    });
+
+    return reservations.map((res) => {
+      const expiresAt = res.expiresAt;
+      const qrPayload: QRPayload = {
+        rid: res.id,
+        sid: res.storeId,
+        bid: res.inventoryBatchId,
+        qty: 1,
+        exp: Math.floor(expiresAt.getTime() / 1000),
+      };
+
+      return {
+        id: res.id,
+        inventoryBatchId: res.inventoryBatchId,
+        productName: res.inventoryBatch.product.name,
+        dosageForm: res.inventoryBatch.product.dosageForm,
+        storeId: res.storeId,
+        storeName: res.store.name,
+        storeAddress: res.store.address,
+        reservedQuantity: res.reservedQuantity,
+        unitPriceAtHold: Number(res.unitPriceAtHold),
+        status: res.status,
+        expiresAt: res.expiresAt.toISOString(),
+        qrTokenSignature: res.qrTokenSignature,
+        qrPayload,
+        createdAt: res.createdAt.toISOString(),
+      };
+    });
+  }
 }
