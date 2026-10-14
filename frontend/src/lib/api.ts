@@ -98,7 +98,13 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   const data = await res.json().catch(() => ({}));
 
   if (!res.ok) {
-    throw new Error(data.message || data.error || `Request failed with HTTP ${res.status}`);
+    const errorMsg =
+      (typeof data.error === 'object' && data.error !== null
+        ? data.error.message || data.error.code || JSON.stringify(data.error)
+        : data.error) ||
+      data.message ||
+      `Request failed with HTTP ${res.status}`;
+    throw new Error(errorMsg);
   }
 
   return data as T;
@@ -122,25 +128,31 @@ export const api = {
     if (params.category && params.category !== 'ALL') {
       query.set('category', params.category);
     }
-    return request<{ deals: ListingDealItem[]; total: number }>(`/deals?${query.toString()}`);
+    const raw = await request<any>(`/deals?${query.toString()}`);
+    const deals = Array.isArray(raw.data) ? raw.data : (Array.isArray(raw.deals) ? raw.deals : []);
+    const total = raw.pagination?.total || deals.length;
+    return { deals, total };
   },
 
   // Reservations
   async createReservation(batchId: string): Promise<ReservationData> {
-    return request<ReservationData>('/reservations', {
+    const res = await request<any>('/reservations', {
       method: 'POST',
       body: JSON.stringify({ inventoryBatchId: batchId, quantity: 1 }),
     });
+    return res.data || res;
   },
 
   async getReservation(id: string): Promise<ReservationData> {
-    return request<ReservationData>(`/reservations/${id}`);
+    const res = await request<any>(`/reservations/${id}`);
+    return res.data || res;
   },
 
   async cancelReservation(id: string): Promise<{ success: boolean; message: string }> {
-    return request<{ success: boolean; message: string }>(`/reservations/${id}/cancel`, {
+    const res = await request<any>(`/reservations/${id}/cancel`, {
       method: 'POST',
     });
+    return res.data || res;
   },
 
   // Counter POS Redemption
@@ -156,10 +168,11 @@ export const api = {
     fulfilledAt: string;
     message: string;
   }> {
-    return request('/counter/fulfill', {
+    const res = await request<any>('/counter/fulfill', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
+    return res.data || res;
   },
 
   // Inventory Ingestion (Merchant Staff)
@@ -170,29 +183,37 @@ export const api = {
     stockCount: number;
     unitCost: number;
   }) {
-    return request('/inventory/ingest', {
+    const res = await request<any>('/inventory/ingest', {
       method: 'POST',
       body: JSON.stringify(data),
     });
+    return res.data || res;
   },
 
   async getBatches() {
-    return request<{ batches: any[] }>('/inventory/batches');
+    const raw = await request<any>('/inventory/batches');
+    const batches = Array.isArray(raw?.data) ? raw.data : (Array.isArray(raw?.batches) ? raw.batches : []);
+    return { batches };
   },
 
   // Auth
   async login(email: string, password: string): Promise<{ token: string; user: UserProfile }> {
-    const res = await request<{ accessToken: string; user: UserProfile }>('/auth/login', {
+    const res = await request<any>('/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     });
-    setStoredToken(res.accessToken);
-    return { token: res.accessToken, user: res.user };
+    const payload = res.data || res;
+    const token = payload.accessToken || payload.token;
+    if (token) {
+      setStoredToken(token);
+    }
+    return { token, user: payload.user };
   },
 
   async getProfile(): Promise<UserProfile> {
-    const res = await request<{ user: UserProfile }>('/auth/me');
-    return res.user;
+    const res = await request<any>('/auth/me');
+    const payload = res.data || res;
+    return payload.user || payload;
   },
 
   logout() {
