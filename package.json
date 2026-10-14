@@ -1,0 +1,14 @@
+{
+  "name": "medrescue",
+  "version": "1.0.0",
+  "description": "Algorithmic Multi-Store Marketplace for Pharmaceutical Waste Mitigation",
+  "private": true,
+  "scripts": {
+    "dev": "npm --prefix frontend run dev",
+    "dev:all": "npx concurrently \"npm --prefix backend run dev\" \"npm --prefix frontend run dev\"",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "dev:backend": "npm --prefix backend run dev",
+    "test": "npm --prefix backend run test",
+    "build": "npm --prefix frontend run build"
+  }
+}
