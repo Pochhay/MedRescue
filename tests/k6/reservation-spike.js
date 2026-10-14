@@ -24,7 +24,7 @@ export const options = {
   },
 };
 
-const BASE_URL = __ENV.BASE_URL || 'http://host.docker.internal:3000/api/v1';
+const BASE_URL = __ENV.BASE_URL || 'http://host.docker.internal:4000/api/v1';
 
 export function setup() {
   console.log(`[k6 Setup] Authenticating against ${BASE_URL}/auth/login...`);

@@ -73,7 +73,7 @@ export class DealService {
 
     if (category) {
       queryParams.push(category);
-      rawQuery += ` AND c.code = $${queryParams.length}`;
+      rawQuery += ` AND c.code = $${queryParams.length}::"CategoryCode"`;
     }
 
     const rows = await prisma.$queryRawUnsafe<RawDealRow[]>(rawQuery, ...queryParams);
