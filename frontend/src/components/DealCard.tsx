@@ -41,7 +41,7 @@ export default function DealCard({
   const isUrgent = item.daysToExpiry <= 30;
 
   // Temperature storage condition based on category
-  const storageCondition = item.categoryCode === 'CAT_B' ? '2°C - 8°C Monitored' : 'Ambient (15°C - 25°C)';
+  const storageCondition = item.categoryCode === 'CAT_B' ? '2°C - 8°C Monitored' : 'Ambient 15°C - 25°C';
 
   // Calculate shelf-life percent remaining (relative to 90d window)
   const shelfLifePercent = Math.min(100, Math.max(10, Math.round((item.daysToExpiry / 90) * 100)));
@@ -51,35 +51,35 @@ export default function DealCard({
     switch (item.categoryCode) {
       case 'CAT_A':
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-700 border border-gray-200">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-medium bg-gray-100 text-gray-700">
             <Pill className="w-3.5 h-3.5 text-gray-500" />
             <span>Oral OTC</span>
           </span>
         );
       case 'CAT_B':
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-700 border border-gray-200">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-medium bg-gray-100 text-gray-700">
             <Eye className="w-3.5 h-3.5 text-gray-500" />
             <span>Ophthalmic / Otic</span>
           </span>
         );
       case 'CAT_C':
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-700 border border-gray-200">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-medium bg-gray-100 text-gray-700">
             <Droplets className="w-3.5 h-3.5 text-gray-500" />
             <span>Topical & Derm</span>
           </span>
         );
       case 'CAT_D':
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-700 border border-gray-200">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-medium bg-gray-100 text-gray-700">
             <Bandage className="w-3.5 h-3.5 text-gray-500" />
-            <span>Single-Dose / First Aid</span>
+            <span>First Aid & Single-Dose</span>
           </span>
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-700 border border-gray-200">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-medium bg-gray-100 text-gray-700">
             <Package className="w-3.5 h-3.5 text-gray-500" />
             <span>{item.categoryCode}</span>
           </span>
@@ -96,23 +96,23 @@ export default function DealCard({
           : 'border-gray-200 hover:border-gray-300 hover:shadow-md'
       }`}
     >
-      {/* Top Header Row: Category Badge & Expiry Badge */}
+      {/* Top Metadata Row */}
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <div className="flex items-center gap-1.5 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
           {renderCategoryInfo()}
 
           {/* Temperature integrity badge */}
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-gray-50 text-gray-600 border border-gray-200">
-            <ThermometerSnowflake className="w-2.5 h-2.5 text-sky-600" />
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-gray-50 text-gray-600 border border-gray-200">
+            <ThermometerSnowflake className="w-3 h-3 text-sky-600" />
             <span>{storageCondition}</span>
           </span>
         </div>
 
         {/* Urgency Badge */}
         <div
-          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold tracking-tight border ${
+          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-semibold tracking-tight border ${
             isCritical
-              ? 'bg-red-50 text-red-700 border-red-200'
+              ? 'bg-red-50 text-red-800 border-red-200'
               : isUrgent
               ? 'bg-amber-50 text-amber-800 border-amber-200'
               : 'bg-emerald-50 text-emerald-800 border-emerald-200'
@@ -130,12 +130,12 @@ export default function DealCard({
           {item.productName}
         </h3>
         <p className="text-xs text-gray-500 mt-0.5">
-          {item.activeIngredient} • <span className="text-gray-400">{item.dosageForm}</span>
+          {item.activeIngredient} <span className="text-gray-300 mx-1">•</span> <span className="text-gray-500">{item.dosageForm}</span>
         </p>
       </div>
 
       {/* Expiry Progress Track */}
-      <div className="w-full h-1.5 rounded-full bg-gray-100 overflow-hidden mb-3 border border-gray-100">
+      <div className="w-full h-1.5 rounded-full bg-gray-100 overflow-hidden mb-3">
         <div
           className={`h-full rounded-full transition-all duration-500 ${
             isCritical
@@ -152,9 +152,9 @@ export default function DealCard({
       <div className="flex items-center justify-between text-xs text-gray-600 py-2 px-3 rounded-lg bg-gray-50 border border-gray-100 mb-3.5">
         <div className="flex items-center gap-1.5 min-w-0">
           <MapPin className="w-3.5 h-3.5 text-sky-600 shrink-0" />
-          <span className="font-semibold text-gray-800 truncate">{item.store.name}</span>
+          <span className="font-medium text-gray-800 truncate">{item.store.name}</span>
           <span className="text-gray-300">•</span>
-          <span className="text-sky-600 font-mono font-bold shrink-0 tabular-nums">
+          <span className="text-sky-700 font-mono font-bold shrink-0 tabular-nums">
             {distanceFormatted}
           </span>
         </div>
@@ -176,7 +176,7 @@ export default function DealCard({
             <span className="text-xs line-through text-gray-400 font-mono tabular-nums">
               ${item.baseRetailPrice.toFixed(2)}
             </span>
-            <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200">
+            <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md text-[11px] font-bold bg-sky-50 text-sky-700 border border-sky-200">
               <Percent className="w-2.5 h-2.5" />
               {Math.round(item.discountRate * 100)}% OFF
             </span>
@@ -188,7 +188,7 @@ export default function DealCard({
               }`}
             />
             <span className="tabular-nums">
-              {item.availableStock} {item.availableStock === 1 ? 'unit remaining' : 'units available'}
+              {item.availableStock} {item.availableStock === 1 ? 'unit left' : 'units available'}
             </span>
           </div>
         </div>
@@ -203,7 +203,7 @@ export default function DealCard({
           className={`flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg text-xs font-semibold transition-all shadow-xs min-h-[44px] active:scale-95 ${
             item.availableStock === 0
               ? 'bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200'
-              : 'bg-sky-600 hover:bg-sky-700 text-white focus:ring-2 focus:ring-sky-500 focus:ring-offset-2'
+              : 'bg-sky-600 hover:bg-sky-700 text-white focus-visible:ring-2 focus-visible:ring-sky-500'
           }`}
         >
           {isReserving ? (

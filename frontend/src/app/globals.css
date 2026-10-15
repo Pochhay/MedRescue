@@ -2,42 +2,58 @@
 @import "leaflet/dist/leaflet.css";
 
 :root {
-  /* Clean Marketplace Theme Tokens */
+  /* Impeccable Theme Tokens — High-Craft Marketplace */
   --bg-main: #FFFFFF;
   --bg-surface: #F8FAFC;
   --bg-card: #FFFFFF;
-  --bg-muted: #F1F5F9;
+  --bg-subtle: #F1F5F9;
 
-  --text-primary: #1F2937;
+  --text-primary: #111827;
   --text-secondary: #4B5563;
   --text-muted: #6B7280;
 
   --border-subtle: #E5E7EB;
-  --border-strong: #D1D5DB;
+  --border-medium: #D1D5DB;
 
-  /* Single Vibrant Accent Color: Cerulean / Sky Blue */
+  /* Single Brand Anchor Accent: Cerulean / Sky Blue */
   --accent-primary: #0284C7;
   --accent-hover: #0369A1;
   --accent-light: #E0F2FE;
+  --accent-tint: #F0F9FF;
   --accent-text: #0369A1;
 
-  /* Subtle Semantic Status Tokens */
+  /* Semantic Status Tokens (Soft, High-Contrast) */
   --status-urgent-bg: #FEF2F2;
-  --status-urgent-text: #B91C1C;
+  --status-urgent-text: #991B1B;
   --status-urgent-border: #FECACA;
 
   --status-warning-bg: #FFFBEB;
-  --status-warning-text: #B45309;
+  --status-warning-text: #92400E;
   --status-warning-border: #FDE68A;
 
   --status-success-bg: #F0FDF4;
-  --status-success-text: #15803D;
+  --status-success-text: #166534;
   --status-success-border: #BBF7D0;
 
-  /* Legacy variable mappings for safety */
-  --background: #FFFFFF;
-  --foreground: #1F2937;
-  --primary: #0284C7;
+  /* Subtle Layered Shadows */
+  --shadow-subtle: 0 1px 3px 0 rgba(15, 23, 42, 0.05), 0 1px 2px -1px rgba(15, 23, 42, 0.05);
+  --shadow-hover: 0 10px 15px -3px rgba(15, 23, 42, 0.07), 0 4px 6px -4px rgba(15, 23, 42, 0.04);
+  --shadow-modal: 0 20px 25px -5px rgba(15, 23, 42, 0.1), 0 8px 10px -6px rgba(15, 23, 42, 0.06);
+}
+
+/* Impeccable Browser Surface Theming */
+::selection {
+  background-color: var(--accent-light);
+  color: var(--accent-text);
+}
+
+input, select, textarea {
+  caret-color: var(--accent-primary);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
 }
 
 body {
@@ -46,6 +62,7 @@ body {
   font-family: var(--font-plus-jakarta), system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 /* Tabular figures for telemetry, prices, and clocks */
@@ -55,27 +72,21 @@ body {
   font-feature-settings: "tnum" 1, "cv05" 1, "ss01" 1;
 }
 
-/* Modern Clean Marketplace Card */
-.marketplace-card {
-  background-color: #FFFFFF;
+/* Impeccable Marketplace Card System */
+.impeccable-card {
+  background-color: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: 0.75rem;
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.04), 0 1px 2px -1px rgba(0, 0, 0, 0.04);
+  box-shadow: var(--shadow-subtle);
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.marketplace-card:hover {
-  border-color: var(--border-strong);
-  box-shadow: 0 4px 12px -2px rgba(0, 0, 0, 0.08);
+.impeccable-card:hover {
+  border-color: var(--border-medium);
+  box-shadow: var(--shadow-hover);
 }
 
-/* Urgency Glow & Subtle Alerts */
-.critical-urgency-border {
-  border-color: var(--status-urgent-border) !important;
-  box-shadow: 0 0 0 1px var(--status-urgent-border) !important;
-}
-
-/* Custom Leaflet Map styling (Light Theme) */
+/* Leaflet Map Styling (Positron Light Theme) */
 .leaflet-container {
   width: 100%;
   height: 100%;
@@ -93,26 +104,26 @@ body {
 .price-pill-marker {
   display: flex;
   align-items: center;
-  gap: 4px;
+  justify-content: center;
   background: #FFFFFF;
   color: #0284C7;
-  padding: 4px 8px;
+  padding: 4px 10px;
   border-radius: 9999px;
   font-weight: 700;
   font-size: 11px;
   letter-spacing: -0.01em;
   font-feature-settings: "tnum" 1;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12), 0 0 0 1px rgba(15, 23, 42, 0.08);
   white-space: nowrap;
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   cursor: pointer;
 }
 
 .price-pill-marker:hover, .price-pill-marker.active {
-  transform: scale(1.1) translateY(-1px);
+  transform: scale(1.08) translateY(-1px);
   background: #0284C7;
   color: #FFFFFF;
-  box-shadow: 0 4px 14px rgba(2, 132, 199, 0.35);
+  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.35);
   z-index: 1000;
 }
 
@@ -120,34 +131,34 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   background: #0284C7;
   border: 3px solid #FFFFFF;
   border-radius: 50%;
-  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.3), 0 2px 8px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.25), 0 2px 6px rgba(15, 23, 42, 0.15);
   animation: pulse-ring 2.2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
 }
 
 @keyframes pulse-ring {
   0% {
-    box-shadow: 0 0 0 0 rgba(2, 132, 199, 0.6), 0 2px 8px rgba(0, 0, 0, 0.2);
+    box-shadow: 0 0 0 0 rgba(2, 132, 199, 0.5), 0 2px 6px rgba(15, 23, 42, 0.15);
   }
   70% {
-    box-shadow: 0 0 0 12px rgba(2, 132, 199, 0), 0 2px 8px rgba(0, 0, 0, 0.2);
+    box-shadow: 0 0 0 10px rgba(2, 132, 199, 0), 0 2px 6px rgba(15, 23, 42, 0.15);
   }
   100% {
-    box-shadow: 0 0 0 0 rgba(2, 132, 199, 0), 0 2px 8px rgba(0, 0, 0, 0.2);
+    box-shadow: 0 0 0 0 rgba(2, 132, 199, 0), 0 2px 6px rgba(15, 23, 42, 0.15);
   }
 }
 
-/* Light theme Leaflet popups */
+/* Light Leaflet popups */
 .leaflet-popup-content-wrapper {
   background: #FFFFFF !important;
   border: 1px solid #E5E7EB !important;
   border-radius: 0.75rem !important;
-  color: #1F2937 !important;
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.05) !important;
+  color: #111827 !important;
+  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.1), 0 8px 10px -6px rgba(15, 23, 42, 0.05) !important;
   padding: 0 !important;
 }
 
@@ -163,7 +174,7 @@ body {
 
 /* Native dialog backdrop blur */
 dialog::backdrop {
-  background: rgba(15, 23, 42, 0.45);
+  background: rgba(15, 23, 42, 0.4);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
 }

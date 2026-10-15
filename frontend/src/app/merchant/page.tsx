@@ -144,7 +144,19 @@ export default function MerchantDashboardPage() {
   const loadBatches = async () => {
     setLoadingBatches(true);
     try {
-      if (!getStoredToken()) {
+      let isStaff = false;
+      const token = getStoredToken();
+      if (token) {
+        try {
+          const profile = await api.getProfile();
+          if (profile.role === 'PHARMACY_STAFF' || profile.role === 'ADMIN') {
+            isStaff = true;
+          }
+        } catch {
+          isStaff = false;
+        }
+      }
+      if (!isStaff) {
         await api.login('staff.store1@medrescue.app', 'Password@123456');
       }
       const res = await api.getBatches();
