@@ -4,16 +4,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import { 
   Clock, 
-  MapPin, 
   AlertTriangle, 
   X, 
-  CheckCircle2, 
-  ShieldCheck, 
-  QrCode as QrIcon,
-  Store,
-  DollarSign,
-  Copy,
-  Check
+  Store, 
+  Copy, 
+  Check 
 } from 'lucide-react';
 import { ReservationData, api } from '../lib/api';
 
@@ -62,7 +57,6 @@ export default function ReservationModal({
       sig: reservationData.qrToken.signature,
     });
 
-    // Optical contrast: pure dark code on crisp white backing
     QRCode.toCanvas(
       canvasRef.current,
       qrPayloadString,
@@ -70,8 +64,8 @@ export default function ReservationModal({
         width: 196,
         margin: 1,
         color: {
-          dark: '#090d16',
-          light: '#ffffff',
+          dark: '#111827',
+          light: '#FFFFFF',
         },
       },
       (err) => {
@@ -100,7 +94,7 @@ export default function ReservationModal({
 
   if (!reservationData) return null;
 
-  const { reservation, qrToken } = reservationData;
+  const { reservation } = reservationData;
 
   // Format hours, minutes, seconds
   const totalSeconds = Math.floor(timeLeftMs / 1000);
@@ -141,27 +135,28 @@ export default function ReservationModal({
     <dialog
       ref={dialogRef}
       onClose={onClose}
-      className="m-auto rounded-3xl bg-[#0f131d] border border-cyan-500/30 text-slate-100 shadow-[0_25px_50px_-12px_rgba(0,0,0,0.9)] p-0 max-w-md w-full overflow-hidden backdrop:bg-[#060911]/85 backdrop:backdrop-blur-xl outline-none"
+      className="m-auto rounded-2xl bg-white border border-gray-200 text-gray-900 shadow-2xl p-0 max-w-md w-full overflow-hidden backdrop:bg-gray-900/40 outline-none"
     >
       {/* Header Bar */}
-      <div className="relative px-6 py-5 bg-gradient-to-r from-cyan-950/70 via-slate-900 to-slate-900 border-b border-slate-800 flex items-center justify-between">
+      <div className="relative px-6 py-4 bg-gray-50 border-b border-gray-200 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-cyan-500/15 border border-cyan-400/40 flex items-center justify-center text-cyan-400 shadow-[0_0_12px_rgba(14,165,233,0.3)]">
-            <Clock className="w-5 h-5 animate-pulse" />
+          <div className="w-9 h-9 rounded-lg bg-sky-100 flex items-center justify-center text-sky-700">
+            <Clock className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-base font-bold text-slate-100 flex items-center gap-2">
-              <span>BOPIS Reservation Lock</span>
-              <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-secondary-container/20 text-secondary border border-secondary/40 font-mono">
-                120m Lease
+            <h2 className="text-base font-bold text-gray-900 flex items-center gap-2">
+              <span>Reservation Hold Pass</span>
+              <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 font-mono">
+                120m Hold
               </span>
             </h2>
-            <p className="text-xs text-slate-400">Atomic Stock Serialization Protocol</p>
+            <p className="text-xs text-gray-500">Show this QR to the pharmacy counter staff</p>
           </div>
         </div>
         <button
           onClick={onClose}
-          className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors"
+          aria-label="Close dialog"
+          className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-200 transition-colors"
         >
           <X className="w-5 h-5" />
         </button>
@@ -169,76 +164,76 @@ export default function ReservationModal({
 
       <div className="p-6 space-y-4">
         {/* Product & Store Telemetry Card */}
-        <div className="p-4 rounded-2xl bg-[#171b26] border border-slate-800 space-y-3">
+        <div className="p-4 rounded-xl bg-gray-50 border border-gray-200 space-y-2.5">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <div className="text-[11px] font-bold text-cyan-400 uppercase tracking-wider">
-                Reserved Unit (Q = 1)
+              <div className="text-[11px] font-semibold text-sky-700 uppercase tracking-wider">
+                Reserved Unit (Quantity: 1)
               </div>
-              <h3 className="font-bold text-base text-slate-100 leading-snug">{reservation.productName}</h3>
+              <h3 className="font-bold text-base text-gray-900 leading-snug">{reservation.productName}</h3>
             </div>
             <div className="text-right shrink-0">
-              <div className="text-[11px] text-slate-400">Pay In-Store</div>
-              <div className="text-xl font-black text-emerald-400 font-mono tabular-nums">
+              <div className="text-[11px] text-gray-500">Pay In-Store</div>
+              <div className="text-xl font-black text-gray-900 font-mono tabular-nums">
                 ${reservation.unitPriceAtHold.toFixed(2)}
               </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 text-xs text-slate-300 pt-2 border-t border-slate-800/80">
-            <Store className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-            <span className="font-semibold text-slate-200">{reservation.storeName}</span>
-            <span className="text-slate-600">•</span>
-            <span className="text-emerald-400 font-medium">Ready at Counter</span>
+          <div className="flex items-center gap-2 text-xs text-gray-600 pt-2 border-t border-gray-200">
+            <Store className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+            <span className="font-medium text-gray-800">{reservation.storeName}</span>
+            <span className="text-gray-300">•</span>
+            <span className="text-emerald-700 font-medium">Ready at counter</span>
           </div>
         </div>
 
-        {/* Lease Countdown Clock with Tabular Monospace */}
-        <div className="p-4 rounded-2xl bg-[#1c1f2a]/80 border border-slate-800 text-center space-y-2">
-          <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center justify-center gap-1.5">
-            <Clock className="w-3.5 h-3.5 text-amber-400" />
-            <span>Lease Countdown Remaining</span>
+        {/* Lease Countdown Clock */}
+        <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-center space-y-1.5">
+          <div className="text-xs font-semibold text-amber-800 uppercase tracking-wider flex items-center justify-center gap-1.5">
+            <Clock className="w-3.5 h-3.5 text-amber-700" />
+            <span>Hold Expires In</span>
           </div>
 
-          <div className="text-3xl sm:text-4xl font-black font-mono tracking-tight text-amber-400 tabular-nums">
+          <div className="text-3xl sm:text-4xl font-black font-mono tracking-tight text-amber-900 tabular-nums">
             {formattedTime}
           </div>
 
-          {/* Animated Progress Bar */}
-          <div className="w-full h-2 rounded-full bg-slate-900 overflow-hidden relative border border-slate-800">
+          {/* Progress Bar */}
+          <div className="w-full h-2 rounded-full bg-amber-100 overflow-hidden relative">
             <div
-              className="h-full rounded-full transition-all duration-1000 bg-gradient-to-r from-amber-500 via-teal-400 to-cyan-500"
+              className="h-full rounded-full transition-all duration-1000 bg-amber-500"
               style={{ width: `${progressPercent}%` }}
             />
           </div>
         </div>
 
-        {/* High-Contrast Inverted QR Authentication Sheet (Design Guideline Compliant) */}
+        {/* QR Code */}
         <div className="flex flex-col items-center justify-center py-1">
-          <div className="p-3.5 rounded-2xl bg-white shadow-[0_0_24px_rgba(255,255,255,0.15)] flex items-center justify-center">
+          <div className="p-3 rounded-xl bg-white border border-gray-200 shadow-xs flex items-center justify-center">
             <canvas ref={canvasRef} className="rounded-lg" />
           </div>
 
           <div className="mt-3 flex items-center gap-2 text-xs">
-            <span className="text-slate-400 font-mono text-[11px] tabular-nums">
+            <span className="text-gray-500 font-mono text-[11px] tabular-nums">
               Ref: {reservation.id.slice(0, 18)}...
             </span>
             <button
               onClick={handleCopyRef}
-              className="inline-flex items-center gap-1 text-[10px] font-bold text-cyan-400 hover:text-cyan-300 px-2 py-0.5 rounded bg-slate-800/80 border border-slate-700 transition-colors"
+              className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-700 hover:text-sky-800 px-2 py-0.5 rounded bg-gray-100 hover:bg-gray-200 border border-gray-200 transition-colors"
             >
-              {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+              {copied ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
               <span>{copied ? 'Copied' : 'Copy'}</span>
             </button>
           </div>
         </div>
 
-        {/* Regulatory Policy Notice */}
-        <div className="p-3.5 rounded-xl bg-amber-950/20 border border-amber-800/40 flex items-start gap-2.5 text-xs text-amber-200/90 leading-relaxed">
-          <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+        {/* Notice */}
+        <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-200 flex items-start gap-2.5 text-xs text-gray-600 leading-relaxed">
+          <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
           <div>
-            <span className="font-bold text-amber-300">MedRescue BOPIS Commitment:</span> Show this
-            dynamic QR token to the pharmacy staff. Uncollected holds expire automatically and deduct 10 points from your customer reliability score.
+            <span className="font-semibold text-gray-800">Pharmacy Pickup Note:</span> Present this QR code
+            at the store counter to complete payment and collect your medication before the 120-minute lease expires.
           </div>
         </div>
 
@@ -247,15 +242,15 @@ export default function ReservationModal({
           <button
             disabled={cancelling}
             onClick={handleCancel}
-            className="flex-1 py-2.5 px-4 rounded-xl text-xs font-bold text-rose-300 bg-rose-950/40 hover:bg-rose-950/70 border border-rose-800/60 transition-colors disabled:opacity-50"
+            className="flex-1 py-2.5 px-4 rounded-lg text-xs font-semibold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 transition-colors min-h-[44px] disabled:opacity-50"
           >
-            {cancelling ? 'Restoring Stock...' : 'Cancel Hold & Restore'}
+            {cancelling ? 'Cancelling...' : 'Cancel Hold'}
           </button>
           <button
             onClick={onClose}
-            className="flex-1 py-2.5 px-4 rounded-xl text-xs font-bold text-slate-200 bg-slate-800 hover:bg-slate-700 border border-slate-700 transition-colors"
+            className="flex-1 py-2.5 px-4 rounded-lg text-xs font-semibold text-white bg-sky-600 hover:bg-sky-700 transition-colors shadow-xs min-h-[44px]"
           >
-            Keep Active
+            Done
           </button>
         </div>
       </div>

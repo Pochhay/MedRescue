@@ -9,23 +9,26 @@ import CustomerHoldsDrawer from '../components/CustomerHoldsDrawer';
 import { api, ListingDealItem, ReservationData, getStoredToken } from '../lib/api';
 import { 
   Search, 
-  Filter, 
   Map, 
-  ListFilter, 
   Sparkles, 
   AlertCircle, 
-  Clock,
-  ArrowUpDown
+  ArrowUpDown,
+  Pill,
+  Eye,
+  Droplets,
+  Bandage,
+  ShoppingBag,
+  List
 } from 'lucide-react';
 
 const PHNOM_PENH_DEFAULT = { lat: 11.5683, lng: 104.9212 };
 
 const CATEGORIES = [
-  { id: 'ALL', label: 'All Medications', icon: '✨' },
-  { id: 'CAT_A', label: 'Oral OTC (Cat A)', icon: '💊' },
-  { id: 'CAT_B', label: 'Eye/Ear Drops (Cat B)', icon: '👁️' },
-  { id: 'CAT_C', label: 'Topical & Derm (Cat C)', icon: '🧴' },
-  { id: 'CAT_D', label: 'Single-Dose / First Aid', icon: '🩹' },
+  { id: 'ALL', label: 'All Medications', type: 'ALL' },
+  { id: 'CAT_A', label: 'Oral OTC', type: 'CAT_A' },
+  { id: 'CAT_B', label: 'Eye & Ear Drops', type: 'CAT_B' },
+  { id: 'CAT_C', label: 'Topical & Derm', type: 'CAT_C' },
+  { id: 'CAT_D', label: 'First Aid & Single-Dose', type: 'CAT_D' },
 ];
 
 const FALLBACK_DEALS: ListingDealItem[] = [
@@ -200,7 +203,6 @@ export default function CustomerDiscoveryPage() {
       }
     } catch (err: any) {
       console.warn('Backend database offline. Using verified fallback clearance catalog:', err);
-      // Seamlessly render preview clearance inventory
       setDeals(FALLBACK_DEALS.filter((d) => selectedCategory === 'ALL' || d.categoryCode === selectedCategory));
     } finally {
       setLoading(false);
@@ -233,7 +235,6 @@ export default function CustomerDiscoveryPage() {
     } else if (sortBy === 'urgency') {
       result.sort((a, b) => a.daysToExpiry - b.daysToExpiry);
     } else {
-      // Default: Multi-objective ranking score
       result.sort((a, b) => b.rankingScore - a.rankingScore);
     }
 
@@ -293,8 +294,23 @@ export default function CustomerDiscoveryPage() {
     }
   };
 
+  const renderCategoryIcon = (type: string) => {
+    switch (type) {
+      case 'CAT_A':
+        return <Pill className="w-3.5 h-3.5" />;
+      case 'CAT_B':
+        return <Eye className="w-3.5 h-3.5" />;
+      case 'CAT_C':
+        return <Droplets className="w-3.5 h-3.5" />;
+      case 'CAT_D':
+        return <Bandage className="w-3.5 h-3.5" />;
+      default:
+        return <Sparkles className="w-3.5 h-3.5" />;
+    }
+  };
+
   return (
-    <div className="min-h-screen flex flex-col bg-[#0b0f19]">
+    <div className="min-h-screen flex flex-col bg-white">
       <Navbar
         radius={radius}
         onRadiusChange={setRadius}
@@ -304,135 +320,137 @@ export default function CustomerDiscoveryPage() {
       />
 
       {/* Main Content Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col">
-        {/* Category Pills Bar */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-3 mb-4 scrollbar-none">
-          {CATEGORIES.map((cat) => {
-            const isSelected = selectedCategory === cat.id;
-            return (
-              <button
-                key={cat.id}
-                onClick={() => setSelectedCategory(cat.id)}
-                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
-                  isSelected
-                    ? 'bg-cyan-500 text-slate-950 shadow-md shadow-cyan-500/20 scale-[1.02]'
-                    : 'bg-slate-900/80 text-slate-400 hover:text-slate-200 hover:bg-slate-800 border border-slate-800/80'
-                }`}
-              >
-                <span>{cat.icon}</span>
-                <span>{cat.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Search & Sort Bar */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-5">
-          {/* Search Box */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col">
+        {/* Prominent Search & Sort Section */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-4">
+          {/* Marketplace Search Box */}
           <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search by medicine, active ingredient, or pharmacy..."
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition-colors"
+              className="w-full pl-10 pr-4 py-2.5 rounded-lg bg-gray-50 border border-gray-200 text-xs text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:bg-white focus:border-sky-500 transition-all min-h-[44px]"
             />
           </div>
 
           <div className="flex items-center gap-2">
             {/* Sort Selector */}
-            <div className="flex items-center bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-300">
-              <ArrowUpDown className="w-3.5 h-3.5 text-slate-400 mr-2" />
+            <div className="flex items-center bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-xs text-gray-700 min-h-[44px]">
+              <ArrowUpDown className="w-3.5 h-3.5 text-gray-500 mr-2 shrink-0" />
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as any)}
                 aria-label="Sort Deals By"
-                className="bg-transparent text-slate-200 font-semibold focus:outline-none cursor-pointer text-xs"
+                className="bg-transparent text-gray-900 font-semibold focus:outline-none cursor-pointer text-xs"
               >
-                <option value="ranking" className="bg-slate-900 text-slate-200">Best Match (PostGIS Score)</option>
-                <option value="discount" className="bg-slate-900 text-slate-200">Highest Markdown</option>
-                <option value="distance" className="bg-slate-900 text-slate-200">Nearest Pharmacy</option>
-                <option value="urgency" className="bg-slate-900 text-slate-200">Expiry Urgency</option>
+                <option value="ranking">Best Match (Score)</option>
+                <option value="discount">Highest Discount</option>
+                <option value="distance">Nearest Pharmacy</option>
+                <option value="urgency">Expiry Urgency</option>
               </select>
             </div>
 
             {/* Mobile View Toggle */}
-            <div className="lg:hidden flex bg-slate-900 border border-slate-800 rounded-xl p-1">
+            <div className="lg:hidden flex bg-gray-100 border border-gray-200 rounded-lg p-1 min-h-[44px] items-center">
               <button
                 onClick={() => setActiveTab('list')}
-                className={`p-1.5 rounded-lg text-xs font-semibold ${
-                  activeTab === 'list' ? 'bg-cyan-500 text-slate-950' : 'text-slate-400'
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
+                  activeTab === 'list' ? 'bg-white text-gray-900 shadow-xs' : 'text-gray-600'
                 }`}
               >
+                <List className="w-3.5 h-3.5 inline mr-1" />
                 List
               </button>
               <button
                 onClick={() => setActiveTab('map')}
-                className={`p-1.5 rounded-lg text-xs font-semibold ${
-                  activeTab === 'map' ? 'bg-cyan-500 text-slate-950' : 'text-slate-400'
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
+                  activeTab === 'map' ? 'bg-white text-gray-900 shadow-xs' : 'text-gray-600'
                 }`}
               >
+                <Map className="w-3.5 h-3.5 inline mr-1" />
                 Map
               </button>
             </div>
           </div>
         </div>
 
+        {/* Category Navigation Bar (Clean Lucide Icons, Zero Emojis) */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-2 mb-5 scrollbar-none">
+          {CATEGORIES.map((cat) => {
+            const isSelected = selectedCategory === cat.id;
+            return (
+              <button
+                key={cat.id}
+                onClick={() => setSelectedCategory(cat.id)}
+                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-all min-h-[38px] ${
+                  isSelected
+                    ? 'bg-sky-600 text-white shadow-xs'
+                    : 'bg-gray-100 hover:bg-gray-200 text-gray-700 border border-transparent'
+                }`}
+              >
+                {renderCategoryIcon(cat.type)}
+                <span>{cat.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
         {/* Split Screen Layout (Deals List + Interactive Map) */}
         <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 min-h-[580px]">
           {/* Deals Feed (Left 5 Cols) */}
           <div
-            className={`lg:col-span-5 flex flex-col space-y-3.5 overflow-y-auto max-h-[calc(100vh-230px)] pr-1 ${
+            className={`lg:col-span-5 flex flex-col space-y-3.5 overflow-y-auto max-h-[calc(100vh-220px)] pr-1 ${
               activeTab === 'map' ? 'hidden lg:flex' : 'flex'
             }`}
           >
-            {/* Telemetry Header */}
-            <div className="flex items-center justify-between pb-2 mb-1 shrink-0 border-b border-slate-800/80">
+            {/* Header telemetry count */}
+            <div className="flex items-center justify-between pb-2 mb-1 shrink-0 border-b border-gray-200">
               <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                <h2 className="font-bold text-xs sm:text-sm text-slate-100">
+                <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                <h2 className="font-bold text-xs sm:text-sm text-gray-900">
                   {filteredDeals.length} Clearance Lines in Radius
                 </h2>
               </div>
-              <div className="text-xs text-slate-400 flex items-center gap-1">
-                <span className="px-2 py-0.5 rounded-full bg-cyan-950/80 text-cyan-400 border border-cyan-800/60 font-mono text-[10px] font-semibold">
-                  ST_DWithin {radius / 1000}km
+              <div className="text-xs text-gray-500 flex items-center gap-1">
+                <span className="px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 font-mono text-[11px] font-medium">
+                  Within {radius / 1000}km
                 </span>
               </div>
             </div>
 
             {loading ? (
-              <div className="space-y-4 py-8">
+              <div className="space-y-3 py-4">
                 {[1, 2, 3].map((i) => (
                   <div
                     key={i}
-                    className="animate-pulse rounded-2xl bg-slate-900/60 border border-slate-800 p-5 h-44"
+                    className="animate-pulse rounded-xl bg-gray-50 border border-gray-200 p-5 h-44"
                   />
                 ))}
               </div>
             ) : error ? (
-              <div className="p-6 rounded-2xl bg-rose-950/20 border border-rose-800/40 text-center space-y-2">
-                <AlertCircle className="w-8 h-8 text-rose-400 mx-auto" />
-                <h4 className="font-bold text-rose-300">Connection Error</h4>
-                <p className="text-xs text-rose-200/80">{error}</p>
+              <div className="p-6 rounded-xl bg-red-50 border border-red-200 text-center space-y-2">
+                <AlertCircle className="w-8 h-8 text-red-600 mx-auto" />
+                <h4 className="font-bold text-red-900">Connection Error</h4>
+                <p className="text-xs text-red-700">{error}</p>
                 <button
                   onClick={fetchDeals}
-                  className="mt-3 px-4 py-2 rounded-xl text-xs font-bold bg-rose-900 hover:bg-rose-800 text-rose-100"
+                  className="mt-3 px-4 py-2 rounded-lg text-xs font-semibold bg-red-600 hover:bg-red-700 text-white min-h-[44px]"
                 >
                   Retry Connection
                 </button>
               </div>
             ) : filteredDeals.length === 0 ? (
-              <div className="p-8 rounded-2xl bg-slate-900/40 border border-slate-800/80 text-center space-y-2 my-auto">
-                <Sparkles className="w-8 h-8 text-cyan-400 mx-auto opacity-60" />
-                <h4 className="font-bold text-slate-200">No Near-Expiry Deals in Radius</h4>
-                <p className="text-xs text-slate-400 max-w-xs mx-auto">
+              <div className="p-8 rounded-xl bg-gray-50 border border-gray-200 text-center space-y-2 my-auto">
+                <ShoppingBag className="w-8 h-8 text-sky-600 mx-auto" />
+                <h4 className="font-bold text-gray-900">No Near-Expiry Deals in Radius</h4>
+                <p className="text-xs text-gray-500 max-w-xs mx-auto">
                   Try widening your search radius (e.g. 10km or 20km) or switching category filters.
                 </p>
                 <button
                   onClick={() => setRadius(10000)}
-                  className="mt-2 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-cyan-400 border border-slate-700"
+                  className="mt-2 px-3.5 py-2 rounded-lg text-xs font-semibold bg-white hover:bg-gray-100 text-sky-700 border border-gray-200 shadow-xs min-h-[44px]"
                 >
                   Expand Radius to 10 km
                 </button>
@@ -482,7 +500,7 @@ export default function CustomerDiscoveryPage() {
         }}
       />
 
-      {/* Customer Active Holds & BOPIS Reservations Drawer */}
+      {/* Customer Active Holds Drawer */}
       <CustomerHoldsDrawer
         isOpen={isHoldsDrawerOpen}
         onClose={() => setIsHoldsDrawerOpen(false)}

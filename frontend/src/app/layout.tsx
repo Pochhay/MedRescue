@@ -14,9 +14,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "MedRescue — Algorithmic Pharmaceutical Clearance & BOPIS Platform",
+  title: "MedRescue — Near-Expiry Medicine Clearance Marketplace",
   description:
-    "Near-expiry medicine clearance marketplace, PostGIS spatial discovery, TSSG regulatory safety gatekeeper, and atomic 120-minute BOPIS reservations.",
+    "Clean marketplace for verified near-expiry pharmaceutical clearance, algorithmic dynamic pricing, and 120-minute physical counter holds.",
   manifest: "/manifest.json",
   icons: {
     icon: "/favicon.ico",
@@ -27,7 +27,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
-  themeColor: "#0b0f19",
+  themeColor: "#FFFFFF",
 };
 
 import ServiceWorkerRegistration from "@/components/ServiceWorkerRegistration";
@@ -40,9 +40,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${plusJakartaSans.variable} ${jetbrainsMono.variable} h-full antialiased dark`}
+      className={`${plusJakartaSans.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-[#0b0f19] text-slate-100 antialiased font-sans selection:bg-cyan-500/30 selection:text-cyan-200">
+      <body className="min-h-full flex flex-col bg-white text-gray-900 antialiased font-sans selection:bg-sky-100 selection:text-sky-900">
         <ServiceWorkerRegistration />
         {children}
       </body>

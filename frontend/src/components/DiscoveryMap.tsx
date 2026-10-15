@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef } from 'react';
 import { ListingDealItem } from '../lib/api';
-import { Compass, Locate } from 'lucide-react';
+import { Locate } from 'lucide-react';
 
 interface DiscoveryMapProps {
   deals: ListingDealItem[];
@@ -24,7 +24,7 @@ export default function DiscoveryMap({
   const markersLayerRef = useRef<any>(null);
   const circleLayerRef = useRef<any>(null);
 
-  // Initialize Leaflet map instance
+  // Initialize Leaflet map instance with CartoDB Positron Light Tiles
   useEffect(() => {
     let isMounted = true;
 
@@ -45,8 +45,8 @@ export default function DiscoveryMap({
       // Add zoom control top-right
       L.control.zoom({ position: 'topright' }).addTo(map);
 
-      // CartoDB Dark Matter / OpenStreetMap dark tiles
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      // CartoDB Positron - Clean Light OpenStreetMap tiles
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
         attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
         subdomains: 'abcd',
         maxZoom: 19,
@@ -56,20 +56,20 @@ export default function DiscoveryMap({
       const userIcon = L.divIcon({
         className: 'user-marker-wrapper',
         html: '<div class="user-location-marker"></div>',
-        iconSize: [22, 22],
-        iconAnchor: [11, 11],
+        iconSize: [20, 20],
+        iconAnchor: [10, 10],
       });
 
       L.marker([userCoords.lat, userCoords.lng], { icon: userIcon })
         .addTo(map)
-        .bindPopup('<div class="text-xs font-bold text-slate-900 py-1">📍 Your Location (Phnom Penh)</div>');
+        .bindPopup('<div class="text-xs font-semibold text-gray-900 py-1">Your Location (Phnom Penh)</div>');
 
       // Search Radius circle
       const circle = L.circle([userCoords.lat, userCoords.lng], {
         radius: radiusMeters,
-        color: '#0ea5e9',
-        fillColor: '#0ea5e9',
-        fillOpacity: 0.08,
+        color: '#0284C7',
+        fillColor: '#0284C7',
+        fillOpacity: 0.06,
         weight: 1.5,
         dashArray: '4, 8',
       }).addTo(map);
@@ -113,11 +113,10 @@ export default function DiscoveryMap({
         const { latitude, longitude } = deal.store;
         if (!latitude || !longitude) return;
 
-        // Custom HTML Price Tag Marker
+        // Custom HTML Price Tag Marker (Zero Emojis, clean light pill)
         const priceText = `$${deal.currentDiscountPrice.toFixed(2)}`;
         const markerHtml = `
           <div class="price-pill-marker" data-batch-id="${deal.batchId}">
-            <span>🏷️</span>
             <span>${priceText}</span>
           </div>
         `;
@@ -125,30 +124,30 @@ export default function DiscoveryMap({
         const customIcon = L.divIcon({
           className: 'medrescue-price-marker',
           html: markerHtml,
-          iconSize: [60, 24],
-          iconAnchor: [30, 12],
+          iconSize: [56, 24],
+          iconAnchor: [28, 12],
         });
 
         const marker = L.marker([latitude, longitude], { icon: customIcon });
 
-        // Popup content with rich styling
+        // Popup content with clean light styling (Zero Emojis)
         const popupContent = document.createElement('div');
-        popupContent.className = 'text-slate-100 p-1 min-w-[200px]';
+        popupContent.className = 'text-gray-900 p-1 min-w-[210px]';
         popupContent.innerHTML = `
-          <div class="text-[11px] font-bold text-cyan-400 uppercase tracking-wider mb-1">${deal.store.name}</div>
-          <div class="font-bold text-sm text-slate-100 mb-1 leading-tight">${deal.productName}</div>
-          <div class="text-xs text-slate-300 mb-2">
-            <span class="text-emerald-400 font-mono font-bold">$${deal.currentDiscountPrice.toFixed(2)}</span>
-            <span class="line-through text-slate-500 text-[11px] ml-1.5">$${deal.baseRetailPrice.toFixed(2)}</span>
-            <span class="text-cyan-300 text-[10px] ml-1 font-semibold">(-${Math.round(deal.discountRate * 100)}%)</span>
+          <div class="text-[11px] font-bold text-sky-700 uppercase tracking-wider mb-1">${deal.store.name}</div>
+          <div class="font-bold text-sm text-gray-900 mb-1 leading-tight">${deal.productName}</div>
+          <div class="text-xs text-gray-600 mb-2">
+            <span class="text-gray-900 font-mono font-bold">$${deal.currentDiscountPrice.toFixed(2)}</span>
+            <span class="line-through text-gray-400 text-[11px] ml-1.5">$${deal.baseRetailPrice.toFixed(2)}</span>
+            <span class="text-sky-700 text-[11px] ml-1 font-semibold">(-${Math.round(deal.discountRate * 100)}%)</span>
           </div>
-          <div class="flex items-center justify-between text-[11px] text-slate-400 mb-3">
-            <span>⏱️ ${deal.daysToExpiry}d remaining</span>
-            <span>📦 ${deal.availableStock} in stock</span>
+          <div class="flex items-center justify-between text-[11px] text-gray-500 mb-3 pt-1 border-t border-gray-100">
+            <span>${deal.daysToExpiry}d remaining</span>
+            <span>${deal.availableStock} in stock</span>
           </div>
           <button 
             id="popup-btn-${deal.batchId}" 
-            class="w-full py-1.5 px-3 rounded-lg text-xs font-bold bg-cyan-500 hover:bg-cyan-400 text-slate-950 transition-colors shadow-sm"
+            class="w-full py-2 px-3 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-700 text-white transition-colors shadow-xs"
           >
             Hold 120m ($${deal.currentDiscountPrice.toFixed(2)})
           </button>
@@ -188,7 +187,7 @@ export default function DiscoveryMap({
   };
 
   return (
-    <div className="relative w-full h-full min-h-[400px] lg:min-h-full rounded-2xl overflow-hidden border border-slate-800 shadow-2xl bg-slate-950">
+    <div className="relative w-full h-full min-h-[400px] lg:min-h-full rounded-xl overflow-hidden border border-gray-200 shadow-xs bg-gray-50">
       <div ref={mapContainerRef} className="w-full h-full" />
 
       {/* Recenter & Map Overlay Controls */}
@@ -196,22 +195,22 @@ export default function DiscoveryMap({
         <button
           onClick={handleRecenter}
           title="Recenter on my location"
-          className="p-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-cyan-400 border border-slate-700/80 shadow-lg backdrop-blur-md transition-all active:scale-95"
+          className="p-2.5 rounded-lg bg-white hover:bg-gray-50 text-gray-700 border border-gray-200 shadow-md transition-all active:scale-95"
         >
-          <Locate className="w-5 h-5" />
+          <Locate className="w-4 h-4 text-sky-600" />
         </button>
       </div>
 
       {/* Map Legend Pill */}
       <div className="absolute top-4 left-4 z-20 pointer-events-none">
-        <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-950/80 border border-slate-800/80 backdrop-blur-md text-[11px] text-slate-300 shadow-lg pointer-events-auto">
+        <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/95 border border-gray-200 backdrop-blur-md text-xs text-gray-700 shadow-xs pointer-events-auto">
           <span className="flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-blue-500 animate-pulse" />
+            <span className="w-2 h-2 rounded-full bg-sky-600" />
             <span>You</span>
           </span>
-          <span className="text-slate-600">•</span>
+          <span className="text-gray-300">•</span>
           <span className="flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-cyan-400" />
+            <span className="w-2 h-2 rounded-full bg-emerald-500" />
             <span>{deals.length} Active Deals</span>
           </span>
         </div>
