@@ -90,74 +90,74 @@ export default function CustomerHoldsDrawer({
       />
 
       {/* Drawer Container */}
-      <div className="relative w-full max-w-md bg-white border-l border-gray-200 shadow-2xl flex flex-col h-full z-10 animate-in slide-in-from-right duration-300">
+      <div className="relative w-full max-w-md bg-white border-l-2 border-gray-300 shadow-2xl flex flex-col h-full z-10 animate-in slide-in-from-right duration-300">
         {/* Header */}
-        <div className="p-5 border-b border-gray-200 flex items-center justify-between bg-gray-50">
+        <div className="p-5 border-b-2 border-gray-200 flex items-center justify-between bg-[#F9FAF7]">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-sky-100 flex items-center justify-center text-sky-700">
+            <div className="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-800">
               <ShoppingBag className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-gray-900 flex items-center gap-2">
-                <span>My Reservations</span>
+              <h2 className="text-lg font-black text-[#12263F] flex items-center gap-2">
+                <span>My Held Medicines</span>
                 {activeHolds.length > 0 && (
-                  <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 font-semibold">
-                    {activeHolds.length} Active
+                  <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
+                    {activeHolds.length} Ready
                   </span>
                 )}
               </h2>
-              <p className="text-xs text-gray-500">120-minute physical pharmacy holds</p>
+              <p className="text-xs text-gray-500 font-medium">Pay cash or QR at pharmacy counter</p>
             </div>
           </div>
           <button
             onClick={onClose}
             aria-label="Close drawer"
-            className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-200 transition-colors"
+            className="p-2 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-200 transition-colors"
           >
-            <X className="w-5 h-5" />
+            <X className="w-6 h-6" />
           </button>
         </div>
 
         {/* Tab Selector */}
-        <div className="flex border-b border-gray-200 px-5 pt-3 bg-white">
+        <div className="flex border-b-2 border-gray-200 px-5 pt-3 bg-white">
           <button
             onClick={() => setActiveTab('ACTIVE')}
-            className={`pb-3 text-xs font-semibold px-3 border-b-2 transition-all flex items-center gap-1.5 ${
+            className={`pb-3 text-sm font-extrabold px-3 border-b-2 transition-all flex items-center gap-2 ${
               activeTab === 'ACTIVE'
-                ? 'border-sky-600 text-sky-700'
+                ? 'border-emerald-800 text-emerald-800'
                 : 'border-transparent text-gray-500 hover:text-gray-900'
             }`}
           >
-            <Clock className="w-3.5 h-3.5" />
-            Active Holds ({activeHolds.length})
+            <Clock className="w-4 h-4" />
+            Ready for Pickup ({activeHolds.length})
           </button>
           <button
             onClick={() => setActiveTab('HISTORY')}
-            className={`pb-3 text-xs font-semibold px-3 border-b-2 transition-all flex items-center gap-1.5 ${
+            className={`pb-3 text-sm font-extrabold px-3 border-b-2 transition-all flex items-center gap-2 ${
               activeTab === 'HISTORY'
-                ? 'border-sky-600 text-sky-700'
+                ? 'border-emerald-800 text-emerald-800'
                 : 'border-transparent text-gray-500 hover:text-gray-900'
             }`}
           >
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            History ({historyItems.length})
+            <CheckCircle2 className="w-4 h-4" />
+            Past Pickups ({historyItems.length})
           </button>
         </div>
 
         {/* Content Area */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-4">
+        <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-[#F9FAF7]">
           {loading && reservations.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-16 text-gray-400 gap-3">
-              <RefreshCw className="w-6 h-6 animate-spin text-sky-600" />
-              <p className="text-xs font-medium">Fetching held items...</p>
+              <RefreshCw className="w-6 h-6 animate-spin text-emerald-800" />
+              <p className="text-sm font-semibold">Checking your medicines...</p>
             </div>
           ) : activeTab === 'ACTIVE' ? (
             activeHolds.length === 0 ? (
-              <div className="text-center py-16 px-4 bg-gray-50 rounded-xl border border-gray-200">
-                <Clock className="w-10 h-10 text-gray-400 mx-auto mb-3" />
-                <h3 className="text-sm font-semibold text-gray-800">No Active Holds</h3>
+              <div className="text-center py-16 px-4 bg-white rounded-2xl border-2 border-gray-200">
+                <ShoppingBag className="w-12 h-12 text-gray-300 mx-auto mb-3" />
+                <h3 className="text-base font-extrabold text-[#12263F]">No Medicines Held Right Now</h3>
                 <p className="text-xs text-gray-500 mt-1 max-w-xs mx-auto">
-                  Browse clearance deals and click "Hold 120m" to lock in near-expiry prices.
+                  Find the medicine you need and tap "Hold for Pickup" to reserve it free for 2 hours.
                 </p>
               </div>
             ) : (
@@ -189,65 +189,59 @@ export default function CustomerHoldsDrawer({
                 return (
                   <div
                     key={item.id}
-                    className="p-4 rounded-xl bg-white border border-gray-200 hover:border-gray-300 transition-all shadow-xs flex flex-col gap-3"
+                    className="p-5 rounded-2xl bg-white border-2 border-gray-200 shadow-sm flex flex-col gap-3"
                   >
                     {/* Top Row: Product & Price */}
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <h4 className="font-semibold text-sm text-gray-900 leading-snug">
-                          {item.productName}
-                        </h4>
-                        <div className="flex items-center gap-1.5 text-xs text-gray-500 mt-1">
-                          <Store className="w-3.5 h-3.5 text-sky-600 shrink-0" />
-                          <span className="font-medium text-gray-700">{item.storeName}</span>
-                        </div>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <span className="text-base font-extrabold text-gray-900 font-mono">
-                          ${item.unitPriceAtHold.toFixed(2)}
-                        </span>
-                        <div className="text-[10px] text-gray-500">Qty: 1</div>
+                    <div>
+                      <h4 className="font-black text-base text-[#12263F] leading-snug">
+                        {item.productName}
+                      </h4>
+                      <div className="flex items-center gap-1.5 text-xs text-gray-600 mt-1 font-semibold">
+                        <Store className="w-4 h-4 text-emerald-800 shrink-0" />
+                        <span>{item.storeName}</span>
                       </div>
                     </div>
 
-                    {/* Address */}
-                    <div className="flex items-center gap-1 text-[11px] text-gray-600 bg-gray-50 px-2.5 py-1.5 rounded-lg border border-gray-100">
-                      <MapPin className="w-3 h-3 text-gray-400 shrink-0" />
-                      <span className="truncate">{item.storeAddress}</span>
+                    {/* Pay at Counter */}
+                    <div className="flex items-center justify-between text-sm py-2 px-3 rounded-xl bg-gray-50 border border-gray-200">
+                      <span className="text-xs font-bold text-gray-500 uppercase">Pay at Counter:</span>
+                      <span className="font-mono font-black text-base text-emerald-800">
+                        ${item.unitPriceAtHold.toFixed(2)}
+                      </span>
                     </div>
 
                     {/* Countdown Banner */}
-                    <div className={`flex items-center justify-between px-3 py-2 rounded-lg border text-xs ${
+                    <div className={`flex items-center justify-between px-3 py-2.5 rounded-xl border-2 text-xs font-bold ${
                       isCritical 
-                        ? 'bg-red-50 border-red-200 text-red-700'
-                        : 'bg-amber-50 border-amber-200 text-amber-800'
+                        ? 'bg-red-50 border-red-300 text-red-700'
+                        : 'bg-amber-50 border-amber-300 text-amber-900'
                     }`}>
                       <div className="flex items-center gap-1.5">
-                        <Clock className="w-3.5 h-3.5" />
-                        <span className="font-medium">Hold Expires In:</span>
+                        <Clock className="w-4 h-4 text-amber-700" />
+                        <span>Pick Up Before:</span>
                       </div>
-                      <div className="font-mono font-bold tracking-wider">
+                      <div className="font-mono font-black text-sm tracking-wide">
                         {String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')}
                       </div>
                     </div>
 
                     {/* Action Buttons */}
-                    <div className="flex items-center gap-2 pt-1">
+                    <div className="flex flex-col gap-2 pt-1">
                       <button
                         onClick={() => {
                           onOpenQR(resDataObj);
                         }}
-                        className="flex-1 py-2 px-3 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-xs transition-colors min-h-[44px]"
+                        className="w-full py-3 px-4 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-xs transition-colors min-h-[48px]"
                       >
-                        <QrCode className="w-4 h-4" />
-                        Show QR Pass
+                        <QrCode className="w-5 h-5" />
+                        Show Pickup Pass
                       </button>
                       <button
                         disabled={cancellingId === item.id}
                         onClick={() => handleCancel(item.id)}
-                        className="py-2 px-3 rounded-lg bg-white hover:bg-red-50 hover:text-red-700 text-gray-600 font-medium text-xs border border-gray-200 hover:border-red-200 transition-colors disabled:opacity-50 min-h-[44px]"
+                        className="w-full py-2 px-3 text-xs font-bold text-red-600 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
                       >
-                        {cancellingId === item.id ? 'Cancelling...' : 'Cancel'}
+                        {cancellingId === item.id ? 'Cancelling...' : 'Cancel Hold'}
                       </button>
                     </div>
                   </div>
@@ -256,31 +250,31 @@ export default function CustomerHoldsDrawer({
             )
           ) : (
             historyItems.length === 0 ? (
-              <div className="text-center py-16 text-gray-400 text-xs">
-                No past reservations recorded yet.
+              <div className="text-center py-16 text-gray-400 text-xs font-semibold">
+                No past pickups recorded yet.
               </div>
             ) : (
               historyItems.map((item) => (
                 <div
                   key={item.id}
-                  className="p-3.5 rounded-xl bg-gray-50 border border-gray-200 flex items-center justify-between gap-3 text-xs"
+                  className="p-4 rounded-xl bg-white border border-gray-200 flex items-center justify-between gap-3 text-xs"
                 >
                   <div>
-                    <h5 className="font-semibold text-gray-800">{item.productName}</h5>
-                    <p className="text-[11px] text-gray-500">{item.storeName} • ${item.unitPriceAtHold.toFixed(2)}</p>
+                    <h5 className="font-bold text-sm text-[#12263F]">{item.productName}</h5>
+                    <p className="text-xs text-gray-500 mt-0.5">{item.storeName} • ${item.unitPriceAtHold.toFixed(2)}</p>
                   </div>
                   <div>
                     {item.status === 'FULFILLED' ? (
-                      <span className="px-2 py-0.5 rounded text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1 font-medium">
-                        <CheckCircle2 className="w-3 h-3" /> Collected
+                      <span className="px-2.5 py-1 rounded-full text-xs bg-emerald-100 text-emerald-800 font-extrabold flex items-center gap-1 border border-emerald-300">
+                        <CheckCircle2 className="w-3.5 h-3.5" /> Collected
                       </span>
                     ) : item.status === 'CANCELLED_BY_USER' ? (
-                      <span className="px-2 py-0.5 rounded text-[10px] bg-gray-100 text-gray-600 border border-gray-200 flex items-center gap-1 font-medium">
-                        <XCircle className="w-3 h-3" /> Cancelled
+                      <span className="px-2.5 py-1 rounded-full text-xs bg-gray-100 text-gray-600 font-bold flex items-center gap-1 border border-gray-200">
+                        <XCircle className="w-3.5 h-3.5" /> Cancelled
                       </span>
                     ) : (
-                      <span className="px-2 py-0.5 rounded text-[10px] bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-1 font-medium">
-                        <Clock className="w-3 h-3" /> Expired
+                      <span className="px-2.5 py-1 rounded-full text-xs bg-amber-50 text-amber-800 font-bold flex items-center gap-1 border border-amber-200">
+                        <Clock className="w-3.5 h-3.5" /> Expired
                       </span>
                     )}
                   </div>
