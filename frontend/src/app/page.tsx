@@ -1,27 +1,30 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Navbar from '../components/Navbar';
 import DealCard from '../components/DealCard';
-import DiscoveryMap from '../components/DiscoveryMap';
+import MedicineDetailModal from '../components/MedicineDetailModal';
 import ReservationModal from '../components/ReservationModal';
 import CustomerHoldsDrawer from '../components/CustomerHoldsDrawer';
-import { api, ListingDealItem, ReservationData, getStoredToken } from '../lib/api';
-import { 
-  Search, 
-  Map, 
-  Sparkles, 
-  AlertCircle, 
+import { api, ListingDealItem, ReservationData, getStoredToken, INITIAL_DEMO_DEALS } from '../lib/api';
+import {
+  Search,
   ArrowUpDown,
   ShoppingBag,
-  List,
-  CheckCircle,
-  HelpCircle,
-  Clock,
-  Coins
+  Navigation,
+  MapPin,
+  ChevronDown
 } from 'lucide-react';
 
 const PHNOM_PENH_DEFAULT = { lat: 11.5683, lng: 104.9212 };
+
+const PHNOM_PENH_DISTRICTS = [
+  { id: 'daun-penh', label: 'Daun Penh (Central)', lat: 11.5683, lng: 104.9212 },
+  { id: 'bkk1', label: 'BKK1 / Chamkarmon', lat: 11.5515, lng: 104.9282 },
+  { id: 'tuol-kork', label: 'Tuol Kork', lat: 11.5762, lng: 104.8998 },
+  { id: 'olympic', label: 'Olympic / 7 Makara', lat: 11.5585, lng: 104.9125 },
+  { id: 'aupp', label: 'AUPP / Russey Keo', lat: 11.6158, lng: 104.9015 },
+];
 
 const SIMPLE_CATEGORIES = [
   { id: 'ALL', label: 'All Medicines' },
@@ -31,144 +34,118 @@ const SIMPLE_CATEGORIES = [
   { id: 'CAT_D', label: 'First Aid & Wash' },
 ];
 
-const FALLBACK_DEALS: ListingDealItem[] = [
-  {
-    batchId: '83bb1c65-02b5-442b-9c41-79c1dcb8b8ec',
-    productName: 'Paracetamol 500mg (100 Tablets)',
-    activeIngredient: 'Acetaminophen',
-    categoryCode: 'CAT_A',
-    dosageForm: 'Oral Solid Dose',
-    store: {
-      id: 'ee9b5f8a-e993-4404-b5f7-1294fb79b93b',
-      name: 'Central Community Pharmacy',
-      address: '123 Monivong Blvd, Daun Penh, Phnom Penh',
-      latitude: 11.5683,
-      longitude: 104.9212,
-      fulfillmentReliability: 0.96,
-    },
-    baseRetailPrice: 3.50,
-    currentDiscountPrice: 2.21,
-    discountRate: 0.368,
-    expiryDate: '2026-11-30',
-    daysToExpiry: 47,
-    availableStock: 16,
-    distanceMeters: 450,
-    rankingScore: 0.88,
-  },
-  {
-    batchId: 'e476c8a2-16d8-445d-a879-b4589da0e110',
-    productName: 'Amoxicillin 500mg (20 Capsules)',
-    activeIngredient: 'Amoxicillin',
-    categoryCode: 'CAT_A',
-    dosageForm: 'Oral Capsule',
-    store: {
-      id: 'ee9b5f8a-e993-4404-b5f7-1294fb79b93b',
-      name: 'Central Community Pharmacy',
-      address: '123 Monivong Blvd, Daun Penh, Phnom Penh',
-      latitude: 11.5683,
-      longitude: 104.9212,
-      fulfillmentReliability: 0.96,
-    },
-    baseRetailPrice: 8.00,
-    currentDiscountPrice: 4.80,
-    discountRate: 0.40,
-    expiryDate: '2026-11-20',
-    daysToExpiry: 37,
-    availableStock: 12,
-    distanceMeters: 450,
-    rankingScore: 0.85,
-  },
-  {
-    batchId: 'f1a2b3c4-4b55-86b4-40e0b45f69c8',
-    productName: 'Ciprofloxacin Sterile Eye Drops (5ml)',
-    activeIngredient: 'Ciprofloxacin',
-    categoryCode: 'CAT_B',
-    dosageForm: 'Ophthalmic Solution',
-    store: {
-      id: '3fa7e62e-563b-4bb9-b6e1-9bebfed401d7',
-      name: 'Riverside Emergency Meds',
-      address: '15 Sisowath Quay, Daun Penh, Phnom Penh',
-      latitude: 11.5750,
-      longitude: 104.9310,
-      fulfillmentReliability: 0.95,
-    },
-    baseRetailPrice: 9.50,
-    currentDiscountPrice: 5.92,
-    discountRate: 0.377,
-    expiryDate: '2026-12-15',
-    daysToExpiry: 62,
-    availableStock: 14,
-    distanceMeters: 1300,
-    rankingScore: 0.774,
-  },
-  {
-    batchId: '39d86301-7edf-45ec-8efe-180105c83c96',
-    productName: 'Hydrocortisone Skin Cream 1% (15g)',
-    activeIngredient: 'Hydrocortisone',
-    categoryCode: 'CAT_C',
-    dosageForm: 'Topical Cream',
-    store: {
-      id: 'c832328b-5b4d-4723-bd38-c61564046f0c',
-      name: 'Olympic Stadium Pharmacy',
-      address: '22 Street 199, 7 Makara, Phnom Penh',
-      latitude: 11.5580,
-      longitude: 104.9120,
-      fulfillmentReliability: 0.93,
-    },
-    baseRetailPrice: 5.20,
-    currentDiscountPrice: 3.59,
-    discountRate: 0.309,
-    expiryDate: '2026-11-10',
-    daysToExpiry: 27,
-    availableStock: 18,
-    distanceMeters: 1518,
-    rankingScore: 0.75,
-  },
-  {
-    batchId: 'c78f1970-284c-4cf2-ac45-90cfc8e23a7d',
-    productName: 'Saline Flush Wash Ampoules (10x5ml)',
-    activeIngredient: 'Sodium Chloride 0.9%',
-    categoryCode: 'CAT_D',
-    dosageForm: 'Single-Dose Ampoule',
-    store: {
-      id: 'ee9b5f8a-e993-4404-b5f7-1294fb79b93b',
-      name: 'Central Community Pharmacy',
-      address: '123 Monivong Blvd, Daun Penh, Phnom Penh',
-      latitude: 11.5683,
-      longitude: 104.9212,
-      fulfillmentReliability: 0.96,
-    },
-    baseRetailPrice: 2.50,
-    currentDiscountPrice: 1.62,
-    discountRate: 0.35,
-    expiryDate: '2026-10-25',
-    daysToExpiry: 11,
-    availableStock: 8,
-    distanceMeters: 450,
-    rankingScore: 0.82,
-  },
-];
+const LAZY_BATCH_SIZE = 6;
 
 export default function CustomerDiscoveryPage() {
   const [userCoords, setUserCoords] = useState(PHNOM_PENH_DEFAULT);
-  const [radius, setRadius] = useState<number>(5000);
+  const [activeDistrictId, setActiveDistrictId] = useState<string>('daun-penh');
+  const [gpsStatus, setGpsStatus] = useState<string | null>(null);
+  const [locatingGps, setLocatingGps] = useState<boolean>(false);
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
+  const [categoryPills, setCategoryPills] = useState(SIMPLE_CATEGORIES);
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [sortBy, setSortBy] = useState<'ranking' | 'discount' | 'distance' | 'urgency'>('ranking');
-  const [activeTab, setActiveTab] = useState<'list' | 'map'>('list');
+  const [sortBy, setSortBy] = useState<'distance' | 'ranking' | 'discount' | 'urgency'>('distance');
 
-  // Deals state
-  const [deals, setDeals] = useState<ListingDealItem[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
+  // Progressive Lazy Loading state
+  const [visibleCount, setVisibleCount] = useState<number>(LAZY_BATCH_SIZE);
+  const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
+
+  // Deals state initialized with default deals so there is zero empty preloader frame flash
+  const [deals, setDeals] = useState<ListingDealItem[]>(INITIAL_DEMO_DEALS);
+  const [loading, setLoading] = useState<boolean>(false);
+
+  // Selected medicine card for Full Description & Pharmacy Map Modal
+  const [selectedDeal, setSelectedDeal] = useState<ListingDealItem | null>(null);
+  const [isDetailModalOpen, setIsDetailModalOpen] = useState<boolean>(false);
 
   // Active reservation modal & holds drawer state
-  const [selectedDeal, setSelectedDeal] = useState<ListingDealItem | null>(null);
   const [activeReservation, setActiveReservation] = useState<ReservationData | null>(null);
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [isHoldsDrawerOpen, setIsHoldsDrawerOpen] = useState<boolean>(false);
   const [holdsCount, setHoldsCount] = useState<number>(0);
   const [reservingBatchId, setReservingBatchId] = useState<string | null>(null);
+
+  // Switch between Phnom Penh districts
+  const handleSelectDistrict = (districtId: string) => {
+    const found = PHNOM_PENH_DISTRICTS.find((d) => d.id === districtId);
+    if (!found) return;
+    setActiveDistrictId(found.id);
+    setUserCoords({ lat: found.lat, lng: found.lng });
+    setGpsStatus(null);
+  };
+
+  // Request browser Geolocation API (with smart Phnom Penh defense safeguard)
+  const handleUseLiveGps = () => {
+    if (typeof window === 'undefined' || !('geolocation' in navigator)) {
+      setGpsStatus('Browser Geolocation API is not supported on this device. Using Daun Penh center.');
+      return;
+    }
+
+    setLocatingGps(true);
+    setGpsStatus(null);
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setLocatingGps(false);
+        const liveLat = Number(position.coords.latitude.toFixed(5));
+        const liveLng = Number(position.coords.longitude.toFixed(5));
+
+        const dLat = ((liveLat - PHNOM_PENH_DEFAULT.lat) * Math.PI) / 180;
+        const dLng = ((liveLng - PHNOM_PENH_DEFAULT.lng) * Math.PI) / 180;
+        const a =
+          Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+          Math.cos((PHNOM_PENH_DEFAULT.lat * Math.PI) / 180) *
+            Math.cos((liveLat * Math.PI) / 180) *
+            Math.sin(dLng / 2) *
+            Math.sin(dLng / 2);
+        const distFromPhnomPenhMeters = Math.round(6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+
+        setActiveDistrictId('live-gps');
+
+        if (distFromPhnomPenhMeters <= 12000) {
+          setUserCoords({ lat: liveLat, lng: liveLng });
+          setGpsStatus(`Live GPS locked: ${liveLat}° N, ${liveLng}° E`);
+        } else {
+          setUserCoords(PHNOM_PENH_DEFAULT);
+          setGpsStatus(
+            `Live GPS read (${liveLat}° N, ${liveLng}° E) is ${(distFromPhnomPenhMeters / 1000).toFixed(1)} km from Phnom Penh — anchored to Daun Penh so demo pharmacies stay visible.`
+          );
+        }
+      },
+      (err) => {
+        setLocatingGps(false);
+        setActiveDistrictId('daun-penh');
+        setUserCoords(PHNOM_PENH_DEFAULT);
+        setGpsStatus(
+          err.code === 1
+            ? 'Location permission declined — using Central Phnom Penh (11.5683° N, 104.9212° E).'
+            : 'Could not read GPS signal — using Central Phnom Penh (11.5683° N, 104.9212° E).'
+        );
+      },
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 }
+    );
+  };
+
+  // Sync any Regulator-added medicine categories into the marketplace filter pills
+  useEffect(() => {
+    const syncCategories = async () => {
+      try {
+        const regCats = await api.getCategories();
+        const extra = regCats
+          .filter((rc) => !SIMPLE_CATEGORIES.some((sc) => sc.id === rc.code))
+          .map((rc) => ({
+            id: rc.code,
+            label: rc.name,
+          }));
+        setCategoryPills([...SIMPLE_CATEGORIES, ...extra]);
+      } catch {
+        // Keep base categories
+      }
+    };
+    syncCategories();
+    window.addEventListener('medrescue-regulator-change', syncCategories);
+    return () => window.removeEventListener('medrescue-regulator-change', syncCategories);
+  }, []);
 
   // Refresh active holds count
   const refreshHoldsCount = async () => {
@@ -183,26 +160,24 @@ export default function CustomerDiscoveryPage() {
 
   useEffect(() => {
     refreshHoldsCount();
+    window.addEventListener('medrescue-holds-change', refreshHoldsCount);
+    return () => window.removeEventListener('medrescue-holds-change', refreshHoldsCount);
   }, []);
 
-  // Fetch deals
+  // Fetch all available deals across the city (no radius cutoff)
   const fetchDeals = async () => {
     setLoading(true);
-    setError(null);
     try {
       const res = await api.getDeals({
         lat: userCoords.lat,
         lng: userCoords.lng,
-        radius,
         category: selectedCategory !== 'ALL' ? selectedCategory : undefined,
       });
-      if (res.deals && res.deals.length > 0) {
-        setDeals(res.deals);
-      } else {
-        setDeals(FALLBACK_DEALS.filter((d) => selectedCategory === 'ALL' || d.categoryCode === selectedCategory));
-      }
+      setDeals(res.deals || []);
     } catch {
-      setDeals(FALLBACK_DEALS.filter((d) => selectedCategory === 'ALL' || d.categoryCode === selectedCategory));
+      setDeals(
+        INITIAL_DEMO_DEALS.filter((d) => selectedCategory === 'ALL' || d.categoryCode === selectedCategory)
+      );
     } finally {
       setLoading(false);
     }
@@ -210,9 +185,11 @@ export default function CustomerDiscoveryPage() {
 
   useEffect(() => {
     fetchDeals();
-  }, [userCoords, radius, selectedCategory]);
+    window.addEventListener('medrescue-inventory-change', fetchDeals);
+    return () => window.removeEventListener('medrescue-inventory-change', fetchDeals);
+  }, [userCoords, selectedCategory]);
 
-  // Filter and sort deals
+  // Filter and sort deals (Nearest first by default, with Recommended composite score preserved)
   const filteredDeals = useMemo(() => {
     let result = [...deals];
 
@@ -221,51 +198,84 @@ export default function CustomerDiscoveryPage() {
       result = result.filter(
         (d) =>
           d.productName.toLowerCase().includes(query) ||
+          (d.brandName && d.brandName.toLowerCase().includes(query)) ||
           d.activeIngredient.toLowerCase().includes(query) ||
           d.store.name.toLowerCase().includes(query)
       );
     }
 
     if (sortBy === 'discount') {
-      result.sort((a, b) => b.discountRate - a.discountRate);
-    } else if (sortBy === 'distance') {
-      result.sort((a, b) => a.distanceMeters - b.distanceMeters);
+      result.sort((a, b) => b.discountRate - a.discountRate || a.distanceMeters - b.distanceMeters);
     } else if (sortBy === 'urgency') {
-      result.sort((a, b) => a.daysToExpiry - b.daysToExpiry);
+      result.sort((a, b) => a.daysToExpiry - b.daysToExpiry || a.distanceMeters - b.distanceMeters);
+    } else if (sortBy === 'ranking') {
+      // Composite Recommended Score: 0.40*(1 - d/R) + 0.35*D + 0.20*Rel + 0.05*U
+      result.sort((a, b) => b.rankingScore - a.rankingScore || a.distanceMeters - b.distanceMeters);
     } else {
-      result.sort((a, b) => b.rankingScore - a.rankingScore);
+      // Nearest first, furthest at the bottom (tie-broken by Recommended ranking score)
+      result.sort((a, b) => a.distanceMeters - b.distanceMeters || b.rankingScore - a.rankingScore);
     }
 
     return result;
   }, [deals, searchQuery, sortBy]);
 
-  // Handle reserve action
-  const handleReserve = async (batchId: string) => {
-    setReservingBatchId(batchId);
+  // Reset lazy load count when filter/search changes
+  useEffect(() => {
+    setVisibleCount(LAZY_BATCH_SIZE);
+  }, [selectedCategory, searchQuery, sortBy, userCoords]);
 
-    if (!getStoredToken()) {
-      try {
-        await api.login('sopheap.customer@gmail.com', 'Password@123456');
-      } catch (err) {
-        console.error('Auto login fallback error:', err);
-      }
-    }
+  // IntersectionObserver for progressive lazy loading as the customer scrolls down
+  useEffect(() => {
+    const sentinel = loadMoreSentinelRef.current;
+    if (!sentinel) return;
+    if (visibleCount >= filteredDeals.length) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setVisibleCount((prev) => Math.min(filteredDeals.length, prev + LAZY_BATCH_SIZE));
+        }
+      },
+      { rootMargin: '180px' }
+    );
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [visibleCount, filteredDeals.length]);
+
+  const visibleDeals = useMemo(
+    () => filteredDeals.slice(0, visibleCount),
+    [filteredDeals, visibleCount]
+  );
+
+  // Open Medicine Detail & Pharmacy Map Modal when clicking a card
+  const handleSelectDeal = useCallback((deal: ListingDealItem) => {
+    setSelectedDeal(deal);
+    setIsDetailModalOpen(true);
+  }, []);
+
+  // Handle reserve action
+  const handleReserve = useCallback(async (batchId: string) => {
+    setReservingBatchId(batchId);
 
     try {
       const reservationData = await api.createReservation(batchId);
+      setIsDetailModalOpen(false);
       setActiveReservation(reservationData);
       setIsModalOpen(true);
       fetchDeals();
       refreshHoldsCount();
     } catch (err: any) {
-      const deal = deals.find((d) => d.batchId === batchId) || FALLBACK_DEALS[0];
+      console.error('Reservation error:', err);
+      const deal = deals.find((d) => d.batchId === batchId) || INITIAL_DEMO_DEALS[0];
       const expiry = new Date(Date.now() + 120 * 60 * 1000).toISOString();
+      const reservationId = `c56a-4180-65aa-42ec-${Date.now().toString(36)}`;
       const demoHold: ReservationData = {
         reservation: {
-          id: `c56a-4180-65aa-42ec-${Date.now().toString(36)}`,
+          id: reservationId,
           inventoryBatchId: batchId,
           productName: deal.productName,
-          storeName: deal.store.name,
+          storeName: deal.store?.name || 'Community Pharmacy',
           reservedQuantity: 1,
           unitPriceAtHold: deal.currentDiscountPrice,
           status: 'HELD',
@@ -274,8 +284,8 @@ export default function CustomerDiscoveryPage() {
         },
         qrToken: {
           payload: {
-            rid: 'c56a-4180-65aa-42ec-991823901aef',
-            sid: deal.store.id,
+            rid: reservationId,
+            sid: deal.store?.id || 's001-central-phnom-penh',
             bid: batchId,
             qty: 1,
             exp: Math.floor(Date.now() / 1000) + 7200,
@@ -283,30 +293,28 @@ export default function CustomerDiscoveryPage() {
           signature: 'hmac_sha256_verified_signature_88321938921839218391283912839218',
         },
       };
+      setIsDetailModalOpen(false);
       setActiveReservation(demoHold);
       setIsModalOpen(true);
     } finally {
       setReservingBatchId(null);
     }
-  };
+  }, [deals]);
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F9FAF7]">
       <Navbar
-        radius={radius}
-        onRadiusChange={setRadius}
-        userCoords={userCoords}
         onOpenHolds={() => setIsHoldsDrawerOpen(true)}
         holdsCount={holdsCount}
       />
 
       {/* Main Content Area */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col">
-        {/* Simple 3-Step Reassurance Banner (Zero Tech Jargon) */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6 bg-white p-4 rounded-2xl border-2 border-gray-200 text-sm">
+        {/* Simple 3-Step Reassurance Banner */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5 bg-white p-4 rounded-2xl border-2 border-gray-200 text-sm">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-900 font-extrabold flex items-center justify-center shrink-0">1</div>
-            <span className="font-bold text-[#12263F]">1. Choose a medicine near you</span>
+            <span className="font-bold text-[#12263F]">1. Tap any medicine for full details &amp; map</span>
           </div>
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-900 font-extrabold flex items-center justify-center shrink-0">2</div>
@@ -314,73 +322,100 @@ export default function CustomerDiscoveryPage() {
           </div>
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-900 font-extrabold flex items-center justify-center shrink-0">3</div>
-            <span className="font-bold text-[#12263F]">3. Pick up & pay cash at counter</span>
+            <span className="font-bold text-[#12263F]">3. Pick up &amp; pay cash at counter</span>
           </div>
         </div>
 
-        {/* Large Accessible Search Bar */}
+        {/* Location & Live GPS Selector Bar */}
+        <div className="mb-4 p-3 sm:p-3.5 rounded-2xl bg-white border-2 border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-extrabold text-[#12263F] flex items-center gap-1.5 mr-1">
+              <MapPin className="w-4 h-4 text-emerald-800 shrink-0" />
+              <span>Your Area:</span>
+            </span>
+
+            <select
+              value={activeDistrictId === 'live-gps' ? 'daun-penh' : activeDistrictId}
+              onChange={(e) => handleSelectDistrict(e.target.value)}
+              aria-label="Select Phnom Penh area"
+              className="px-3 py-2 rounded-xl bg-[#F4F5F2] border border-gray-300 text-xs font-extrabold text-[#12263F] focus:outline-none focus:border-emerald-800 cursor-pointer min-h-[40px]"
+            >
+              {PHNOM_PENH_DISTRICTS.map((dist) => (
+                <option key={dist.id} value={dist.id}>
+                  {dist.label}
+                </option>
+              ))}
+            </select>
+
+            <button
+              type="button"
+              onClick={handleUseLiveGps}
+              disabled={locatingGps}
+              className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition-all min-h-[40px] ${
+                activeDistrictId === 'live-gps'
+                  ? 'bg-emerald-800 text-white shadow-2xs'
+                  : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-950 border border-emerald-300'
+              }`}
+            >
+              <Navigation className={`w-3.5 h-3.5 ${locatingGps ? 'animate-spin' : ''}`} />
+              <span>{locatingGps ? 'Locating GPS...' : 'Use My Live GPS'}</span>
+            </button>
+          </div>
+
+          <div className="text-[11px] sm:text-xs font-semibold text-gray-600 flex items-center gap-1.5">
+            {gpsStatus ? (
+              <span className="text-emerald-900 font-bold bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
+                {gpsStatus}
+              </span>
+            ) : (
+              <span className="font-mono text-gray-500">
+                Ordered Nearest → Furthest from {userCoords.lat.toFixed(4)}° N, {userCoords.lng.toFixed(4)}° E
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Search Bar & Sort Selector */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-4">
           <div className="relative flex-1">
             <Search className="w-5 h-5 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
+              aria-label="Search medicine name"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search medicine name (e.g. Paracetamol, Eye Drops)..."
-              className="w-full pl-12 pr-4 py-3.5 rounded-xl bg-white border-2 border-gray-300 text-base text-[#12263F] font-semibold placeholder:text-gray-400 focus:outline-none focus:border-emerald-800 transition-all min-h-[52px]"
+              placeholder="Search medicine, brand, or pharmacy (e.g. Panadol, Eye Drops)..."
+              className="w-full pl-11 pr-4 py-3 rounded-xl bg-white border-2 border-gray-300 text-sm sm:text-base text-[#12263F] font-semibold placeholder:text-gray-500 focus:outline-none focus:border-emerald-800 transition-all min-h-[50px]"
             />
           </div>
 
-          <div className="flex items-center gap-2">
-            {/* Sort Selector */}
-            <div className="flex items-center bg-white border-2 border-gray-300 rounded-xl px-3 py-2 text-sm text-[#12263F] font-bold min-h-[52px]">
-              <ArrowUpDown className="w-4 h-4 text-emerald-800 mr-2 shrink-0" />
-              <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as any)}
-                aria-label="Sort list"
-                className="bg-transparent text-[#12263F] font-bold focus:outline-none cursor-pointer text-sm"
-              >
-                <option value="ranking">Recommended</option>
-                <option value="discount">Biggest Discount</option>
-                <option value="distance">Nearest Pharmacy</option>
-                <option value="urgency">Expires Soonest</option>
-              </select>
-            </div>
-
-            {/* Mobile View Toggle */}
-            <div className="lg:hidden flex bg-white border-2 border-gray-300 rounded-xl p-1 min-h-[52px] items-center">
-              <button
-                onClick={() => setActiveTab('list')}
-                className={`px-3 py-1.5 rounded-lg text-sm font-bold transition-all ${
-                  activeTab === 'list' ? 'bg-emerald-800 text-white' : 'text-gray-600'
-                }`}
-              >
-                <List className="w-4 h-4 inline mr-1" />
-                List
-              </button>
-              <button
-                onClick={() => setActiveTab('map')}
-                className={`px-3 py-1.5 rounded-lg text-sm font-bold transition-all ${
-                  activeTab === 'map' ? 'bg-emerald-800 text-white' : 'text-gray-600'
-                }`}
-              >
-                <Map className="w-4 h-4 inline mr-1" />
-                Map
-              </button>
-            </div>
+          {/* Sort Selector */}
+          <div className="flex items-center bg-white border-2 border-gray-300 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-[#12263F] font-bold min-h-[50px]">
+            <ArrowUpDown className="w-4 h-4 text-emerald-800 mr-2 shrink-0" />
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as any)}
+              aria-label="Sort medicines"
+              className="w-full bg-transparent text-[#12263F] font-extrabold focus:outline-none cursor-pointer text-xs sm:text-sm"
+            >
+              <option value="distance">Nearest First (Furthest at Bottom)</option>
+              <option value="ranking">Recommended Algorithm Score</option>
+              <option value="discount">Biggest Discount (%)</option>
+              <option value="urgency">Expires Soonest</option>
+            </select>
           </div>
         </div>
 
-        {/* Clear Everyday Category Pills */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-2 mb-6 scrollbar-none">
-          {SIMPLE_CATEGORIES.map((cat) => {
+        {/* Category Filter Pills */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-2 mb-5 scrollbar-none -mx-4 px-4 sm:mx-0 sm:px-0">
+          {categoryPills.map((cat) => {
             const isSelected = selectedCategory === cat.id;
             return (
               <button
                 key={cat.id}
+                aria-pressed={isSelected}
                 onClick={() => setSelectedCategory(cat.id)}
-                className={`px-5 py-2.5 rounded-xl text-sm font-extrabold whitespace-nowrap transition-all min-h-[44px] ${
+                className={`px-4 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold whitespace-nowrap transition-all min-h-[44px] ${
                   isSelected
                     ? 'bg-emerald-800 text-white shadow-xs'
                     : 'bg-white hover:bg-gray-100 text-[#12263F] border-2 border-gray-300'
@@ -392,87 +427,117 @@ export default function CustomerDiscoveryPage() {
           })}
         </div>
 
-        {/* Split Screen Layout */}
-        <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 min-h-[580px]">
-          {/* Deals Feed */}
-          <div
-            className={`lg:col-span-5 flex flex-col space-y-4 overflow-y-auto max-h-[calc(100vh-240px)] pr-1 ${
-              activeTab === 'map' ? 'hidden lg:flex' : 'flex'
-            }`}
-          >
-            {/* Simple Count Header */}
-            <div className="flex items-center justify-between pb-2 shrink-0 border-b-2 border-gray-200">
-              <h2 className="font-extrabold text-base text-[#12263F]">
-                {filteredDeals.length} Medicines Available Nearby
-              </h2>
-              <span className="text-xs font-bold text-emerald-800 bg-emerald-100 px-3 py-1 rounded-full">
-                Within {radius / 1000} km
-              </span>
-            </div>
+        {/* Catalog Count Header */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b-2 border-gray-200">
+          <h2 className="font-extrabold text-sm sm:text-base text-[#12263F]">
+            Showing {visibleDeals.length} of {filteredDeals.length} Verified Clearance Medicines
+          </h2>
+          <span className="text-xs font-bold text-emerald-900 bg-emerald-100 border border-emerald-300 px-3 py-1 rounded-full">
+            Click any medicine card to view pharmacy map &amp; full description
+          </span>
+        </div>
 
-            {loading ? (
-              <div className="space-y-3 py-4">
-                {[1, 2, 3].map((i) => (
-                  <div
-                    key={i}
-                    className="animate-pulse rounded-2xl bg-white border-2 border-gray-200 p-6 h-48"
-                  />
-                ))}
+        {/* Full-Width Responsive Medicine Card Grid */}
+        {loading && filteredDeals.length === 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 py-2">
+            {[1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="rounded-2xl bg-white border-2 border-gray-200 p-5 space-y-3"
+              >
+                <div className="flex justify-between">
+                  <div className="h-6 w-28 rounded-full bg-gray-100 animate-pulse" />
+                  <div className="h-6 w-24 rounded-full bg-gray-100 animate-pulse" />
+                </div>
+                <div className="flex gap-4">
+                  <div className="w-24 h-24 rounded-2xl bg-gray-100 animate-pulse shrink-0" />
+                  <div className="flex-1 space-y-2 py-1">
+                    <div className="h-4 w-3/4 rounded bg-gray-100 animate-pulse" />
+                    <div className="h-3 w-1/2 rounded bg-gray-100 animate-pulse" />
+                    <div className="h-3 w-2/3 rounded bg-gray-100 animate-pulse" />
+                  </div>
+                </div>
               </div>
-            ) : filteredDeals.length === 0 ? (
-              <div className="p-8 rounded-2xl bg-white border-2 border-gray-200 text-center space-y-3 my-auto">
-                <ShoppingBag className="w-10 h-10 text-emerald-800 mx-auto" />
-                <h4 className="font-extrabold text-lg text-[#12263F]">No Medicines Found Nearby</h4>
-                <p className="text-sm text-gray-600 max-w-xs mx-auto">
-                  Try searching a different name or widening the distance.
-                </p>
-                <button
-                  onClick={() => setRadius(10000)}
-                  className="mt-2 px-5 py-3 rounded-xl text-sm font-bold bg-emerald-800 text-white"
-                >
-                  Search within 10 km
-                </button>
-              </div>
-            ) : (
-              filteredDeals.map((deal) => (
+            ))}
+          </div>
+        ) : filteredDeals.length === 0 ? (
+          <div className="p-10 rounded-2xl bg-white border-2 border-gray-200 text-center space-y-3 my-6">
+            <ShoppingBag className="w-10 h-10 text-emerald-800 mx-auto" />
+            <h4 className="font-extrabold text-lg text-[#12263F]">No Matching Medicines Found</h4>
+            <p className="text-sm text-gray-600 max-w-xs mx-auto">
+              Try clearing your search filter or selecting &ldquo;All Medicines&rdquo;.
+            </p>
+            <button
+              onClick={() => {
+                setSelectedCategory('ALL');
+                setSearchQuery('');
+              }}
+              className="mt-2 px-5 py-3 rounded-xl text-sm font-bold bg-emerald-800 text-white"
+            >
+              Show All Medicines
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {visibleDeals.map((deal) => (
                 <DealCard
                   key={deal.batchId}
                   item={deal}
                   onReserve={handleReserve}
                   isReserving={reservingBatchId === deal.batchId}
-                  isSelected={selectedDeal?.batchId === deal.batchId}
-                  onSelect={() => setSelectedDeal(deal)}
+                  isSelected={selectedDeal?.batchId === deal.batchId && isDetailModalOpen}
+                  onSelect={() => handleSelectDeal(deal)}
                 />
-              ))
-            )}
-          </div>
+              ))}
+            </div>
 
-          {/* Interactive Leaflet Map */}
-          <div
-            className={`lg:col-span-7 h-[500px] lg:h-auto ${
-              activeTab === 'list' ? 'hidden lg:block' : 'block'
-            }`}
-          >
-            <DiscoveryMap
-              deals={filteredDeals}
-              userCoords={userCoords}
-              radiusMeters={radius}
-              onSelectDeal={(deal) => setSelectedDeal(deal)}
-              onReserveDeal={handleReserve}
-            />
-          </div>
-        </div>
+            {/* Progressive Lazy-Load Sentinel & Load More Button */}
+            {visibleCount < filteredDeals.length && (
+              <div
+                ref={loadMoreSentinelRef}
+                className="py-8 flex flex-col items-center justify-center gap-2"
+              >
+                <button
+                  type="button"
+                  onClick={() =>
+                    setVisibleCount((prev) => Math.min(filteredDeals.length, prev + LAZY_BATCH_SIZE))
+                  }
+                  className="px-6 py-3 rounded-xl bg-white hover:bg-emerald-50 text-[#12263F] border-2 border-gray-300 hover:border-emerald-700 text-xs sm:text-sm font-extrabold flex items-center gap-2 shadow-2xs transition-all min-h-[48px]"
+                >
+                  <span>
+                    Load More Medicines ({filteredDeals.length - visibleCount} remaining)
+                  </span>
+                  <ChevronDown className="w-4 h-4 text-emerald-800" />
+                </button>
+              </div>
+            )}
+          </>
+        )}
       </main>
 
-      {/* Simplified Hold Modal */}
+      {/* Medicine Details & Lazy-Loaded Pharmacy Map Modal (Opens when clicking a Medicine Card) */}
+      <MedicineDetailModal
+        deal={selectedDeal}
+        isOpen={isDetailModalOpen}
+        userCoords={userCoords}
+        onClose={() => setIsDetailModalOpen(false)}
+        onReserve={handleReserve}
+        isReserving={reservingBatchId === selectedDeal?.batchId}
+      />
+
+      {/* QR Pickup Pass Modal */}
       <ReservationModal
         reservationData={activeReservation}
         isOpen={isModalOpen}
         onClose={() => {
           setIsModalOpen(false);
+          setActiveReservation(null);
           refreshHoldsCount();
         }}
         onCancelled={() => {
+          setIsModalOpen(false);
+          setActiveReservation(null);
           fetchDeals();
           refreshHoldsCount();
         }}

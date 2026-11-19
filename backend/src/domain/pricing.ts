@@ -10,6 +10,9 @@ export function calculateClampedDecay(
   dMax: number = 0.75,
   gamma: number = 1.8
 ): number {
+  if (deltaTWindow <= deltaTSafe) {
+    return dMax;
+  }
   const deltaTClamped = Math.min(deltaTWindow, Math.max(deltaTSafe, deltaT));
   const ratio = (deltaTClamped - deltaTSafe) / (deltaTWindow - deltaTSafe);
   const discount = dMin + (dMax - dMin) * Math.pow(1 - ratio, gamma);

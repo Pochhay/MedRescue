@@ -2,11 +2,18 @@ import { Router } from 'express';
 import { AuthService } from '../services/auth.service.ts';
 import { validateBody } from '../middlewares/validate.middleware.ts';
 import { requireAuth } from '../middlewares/auth.middleware.ts';
+import { createRateLimiter } from '../middlewares/rateLimit.middleware.ts';
 import { RegisterUserSchema, LoginUserSchema } from '../shared/contracts/auth.contract.ts';
 
 export const authRouter = Router();
 
-authRouter.post('/register', validateBody(RegisterUserSchema), async (req, res, next) => {
+const authRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  maxRequests: 40,
+  keyPrefix: 'auth',
+});
+
+authRouter.post('/register', authRateLimiter, validateBody(RegisterUserSchema), async (req, res, next) => {
   try {
     const result = await AuthService.register(req.body);
     // Set HTTP-only secure cookie for refresh token
@@ -29,7 +36,7 @@ authRouter.post('/register', validateBody(RegisterUserSchema), async (req, res, 
   }
 });
 
-authRouter.post('/login', validateBody(LoginUserSchema), async (req, res, next) => {
+authRouter.post('/login', authRateLimiter, validateBody(LoginUserSchema), async (req, res, next) => {
   try {
     const result = await AuthService.login(req.body);
     res.cookie('refreshToken', result.refreshToken, {

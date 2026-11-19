@@ -189,5 +189,23 @@ describe('Zod Contracts Test Suite', () => {
       const result = CreateInventoryBatchSchema.safeParse(payload);
       assert.equal(result.success, false);
     });
+
+    it('should reject javascript: XSS URI in imageUrl and accept safe data URI', () => {
+      const xssPayload = {
+        productId: '3fa85f64-5717-4562-b3fc-2c963f66afa6',
+        batchLot: 'LOT-2026-X1',
+        expiryDate: '2026-11-15',
+        stockCount: 20,
+        unitCost: 2.50,
+        imageUrl: 'javascript:alert(document.cookie)',
+      };
+      assert.equal(CreateInventoryBatchSchema.safeParse(xssPayload).success, false);
+
+      const safePayload = {
+        ...xssPayload,
+        imageUrl: '/images/medicines/paracetamol.svg',
+      };
+      assert.equal(CreateInventoryBatchSchema.safeParse(safePayload).success, true);
+    });
   });
 });

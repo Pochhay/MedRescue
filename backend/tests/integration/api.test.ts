@@ -17,6 +17,17 @@ describe('MedRescue End-to-End API Integration Test Suite', () => {
 
   const cleanupTestRecords = async () => {
     await prisma.complianceAuditLog.deleteMany({});
+    // Release units held by the reservations about to be deleted so held_stock never becomes orphaned
+    await prisma.$executeRaw`
+      UPDATE inventory_batches ib
+      SET available_stock = available_stock + sub.qty,
+          held_stock = GREATEST(0, held_stock - sub.qty)
+      FROM (
+        SELECT inventory_batch_id, SUM(reserved_quantity)::int AS qty
+        FROM reservations WHERE status = 'HELD' GROUP BY inventory_batch_id
+      ) sub
+      WHERE ib.id = sub.inventory_batch_id;
+    `;
     await prisma.reservation.deleteMany({});
     await prisma.user.deleteMany({
       where: { email: { contains: 'integration.' } },
@@ -26,11 +37,12 @@ describe('MedRescue End-to-End API Integration Test Suite', () => {
   before(async () => {
     await cleanupTestRecords();
 
-    // Pick an active TSSG-compliant batch with available stock from the seeded database
+    // Pick an active TSSG-compliant batch owned by staff.store1@medrescue.app
     const batch = await prisma.inventoryBatch.findFirst({
       where: {
         status: 'ACTIVE',
         availableStock: { gt: 5 },
+        store: { owner: { email: 'staff.store1@medrescue.app' } },
         product: { category: { code: 'CAT_A' } },
         expiryDate: { gt: new Date(Date.now() + 45 * 24 * 60 * 60 * 1000) },
       },
@@ -416,5 +428,120 @@ describe('MedRescue End-to-End API Integration Test Suite', () => {
     assert.ok(res.body.data.length > 0);
     assert.ok(res.body.data[0].productName);
     assert.ok(res.body.data[0].availableStock >= 0);
+  });
+
+  test('SECURITY: Regulator endpoints strictly reject non-ADMIN roles (403 FORBIDDEN)', async () => {
+    const custOverview = await request(app)
+      .get('/api/v1/regulator/overview')
+      .set('Authorization', `Bearer ${customerToken}`);
+    assert.equal(custOverview.status, 403);
+
+    const staffOverview = await request(app)
+      .get('/api/v1/regulator/overview')
+      .set('Authorization', `Bearer ${staffToken}`);
+    assert.equal(staffOverview.status, 403);
+
+    const custCreateStore = await request(app)
+      .post('/api/v1/regulator/stores')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({ name: 'Rogue Store', licenseNumber: 'FAKE-999', address: '123 Fake St' });
+    assert.equal(custCreateStore.status, 403);
+  });
+
+  test('SECURITY: Newly registered customer receives [] from GET /reservations (no cross-user leak)', async () => {
+    const freshEmail = `integration.fresh.${Date.now()}@test.com`;
+    const reg = await request(app)
+      .post('/api/v1/auth/register')
+      .send({ email: freshEmail, password: 'ValidPassword123!' });
+    assert.equal(reg.status, 201);
+
+    const res = await request(app)
+      .get('/api/v1/reservations')
+      .set('Authorization', `Bearer ${reg.body.data.accessToken}`);
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body.data, []);
+  });
+
+  test('SECURITY: Refresh token cannot be used as Bearer access token (401 INVALID_TOKEN)', async () => {
+    const loginRes = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: testCustomerEmail, password: 'ValidPassword123!' });
+    assert.equal(loginRes.status, 200);
+
+    const setCookieHeader = loginRes.headers['set-cookie'];
+    const cookieStr = Array.isArray(setCookieHeader) ? setCookieHeader[0] : String(setCookieHeader || '');
+    const match = cookieStr.match(/refreshToken=([^;]+)/);
+    assert.ok(match && match[1], 'Refresh cookie must be present');
+
+    const meRes = await request(app)
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${match[1]}`);
+    assert.equal(meRes.status, 401);
+  });
+
+  test('SECURITY: Cross-store staff cannot fulfill or delete another pharmacy batch/hold (403 FORBIDDEN)', async () => {
+    const staff2Login = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: 'staff.store2@medrescue.app', password: 'Password@123456' });
+    assert.equal(staff2Login.status, 200);
+    const staff2Token = staff2Login.body.data.accessToken;
+
+    // Staff 2 attempts to delete Store 1's targetBatchId
+    const delRes = await request(app)
+      .delete(`/api/v1/inventory/batches/${targetBatchId}`)
+      .set('Authorization', `Bearer ${staff2Token}`);
+    assert.equal(delRes.status, 403);
+
+    // Create a fresh reservation at Store 1 and attempt fulfillment as Staff 2
+    const holdRes = await request(app)
+      .post('/api/v1/reservations')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({ inventoryBatchId: targetBatchId, quantity: 1 });
+    assert.equal(holdRes.status, 201);
+
+    const crossFulfill = await request(app)
+      .post('/api/v1/counter/fulfill')
+      .set('Authorization', `Bearer ${staff2Token}`)
+      .send({
+        reservationId: holdRes.body.data.reservation.id,
+        qrPayload: holdRes.body.data.qrToken.payload,
+        signature: holdRes.body.data.qrToken.signature,
+      });
+    assert.equal(crossFulfill.status, 403);
+
+    // Clean up by cancelling as customer
+    const cancelRes = await request(app)
+      .post(`/api/v1/reservations/${holdRes.body.data.reservation.id}/cancel`)
+      .set('Authorization', `Bearer ${customerToken}`);
+    assert.equal(cancelRes.status, 200);
+  });
+
+  test('SECURITY: Reject unknown productId (no TSSG fallback bypass) and unsafe javascript: imageUrl', async () => {
+    const safeExpiry = new Date(Date.now() + 50 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+    const badImgRes = await request(app)
+      .post('/api/v1/inventory/ingest')
+      .set('Authorization', `Bearer ${staffToken}`)
+      .send({
+        productId: '00000000-0000-4000-8000-000000000099',
+        batchLot: 'LOT-XSS-TEST',
+        expiryDate: safeExpiry,
+        stockCount: 5,
+        unitCost: 1.0,
+        imageUrl: 'javascript:alert(1)',
+      });
+    assert.equal(badImgRes.status, 400);
+
+    const badProductRes = await request(app)
+      .post('/api/v1/inventory/ingest')
+      .set('Authorization', `Bearer ${staffToken}`)
+      .send({
+        productId: '00000000-0000-4000-8000-000000000099',
+        batchLot: 'LOT-UNKNOWN-PROD',
+        expiryDate: safeExpiry,
+        stockCount: 5,
+        unitCost: 1.0,
+      });
+    assert.equal(badProductRes.status, 404);
   });
 });

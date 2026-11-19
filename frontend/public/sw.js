@@ -64,12 +64,16 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // App Shell Navigation & Static Resources: Stale-While-Revalidate
+  // App Shell Navigation & Same-Origin Static Resources: Stale-While-Revalidate
+  if (url.origin !== self.location.origin) {
+    return;
+  }
+
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
       const fetchPromise = fetch(event.request)
         .then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
+          if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
             const responseClone = networkResponse.clone();
             caches.open(CACHE_NAME).then((cache) => {
               cache.put(event.request, responseClone);
@@ -77,7 +81,7 @@ self.addEventListener('fetch', (event) => {
           }
           return networkResponse;
         })
-        .catch(() => cachedResponse);
+        .catch(() => cachedResponse || new Response('Offline', { status: 503, statusText: 'Service Unavailable' }));
 
       return cachedResponse || fetchPromise;
     })

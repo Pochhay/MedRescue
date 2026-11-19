@@ -94,11 +94,13 @@ export class AuthService {
   }
 
   static generateTokens(userId: string, email: string, role: Role) {
-    const payload = { id: userId, sub: userId, email, role };
-    const accessToken = jwt.sign(payload, config.jwtSecret, {
+    const basePayload = { id: userId, sub: userId, email, role };
+    const accessToken = jwt.sign({ ...basePayload, type: 'access' }, config.jwtSecret, {
+      algorithm: 'HS256',
       expiresIn: config.jwtExpiresIn as jwt.SignOptions['expiresIn'],
     });
-    const refreshToken = jwt.sign(payload, config.jwtSecret, {
+    const refreshToken = jwt.sign({ ...basePayload, type: 'refresh' }, config.jwtSecret, {
+      algorithm: 'HS256',
       expiresIn: config.jwtRefreshExpiresIn as jwt.SignOptions['expiresIn'],
     });
     return { accessToken, refreshToken };

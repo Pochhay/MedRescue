@@ -36,6 +36,15 @@ describe('Domain Algorithms & Mathematical Guardrails Test Suite', () => {
       assert.equal(Number.isNaN(discount), false);
     });
 
+    it('should avoid division-by-zero NaN when deltaTSafe >= deltaTWindow', () => {
+      const discountEqual = calculateClampedDecay(95, 90, 90, 0.20, 0.75, 1.8);
+      const discountGreater = calculateClampedDecay(120, 120, 90, 0.20, 0.75, 1.8);
+      assert.equal(discountEqual, 0.75);
+      assert.equal(discountGreater, 0.75);
+      assert.equal(Number.isNaN(discountEqual), false);
+      assert.equal(Number.isNaN(discountGreater), false);
+    });
+
     it('should correctly calculate dynamic listing price from base price', () => {
       const listingPrice = calculateListingPrice(5.00, 0.55);
       assert.equal(listingPrice, 2.25);

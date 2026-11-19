@@ -88,8 +88,31 @@ export class LeaseExpirationWorker {
     }
   }
 
+  /**
+   * Self-heals orphaned held stock: held_stock must equal the sum of live HELD reservations.
+   */
+  async reconcileHeldStock(): Promise<void> {
+    try {
+      await prisma.$executeRaw`
+        UPDATE inventory_batches ib
+        SET held_stock = COALESCE((
+              SELECT SUM(r.reserved_quantity) FROM reservations r
+              WHERE r.inventory_batch_id = ib.id AND r.status = 'HELD'
+            ), 0),
+            updated_at = NOW()
+        WHERE ib.held_stock <> COALESCE((
+              SELECT SUM(r.reserved_quantity) FROM reservations r
+              WHERE r.inventory_batch_id = ib.id AND r.status = 'HELD'
+            ), 0);
+      `;
+    } catch (err) {
+      console.error('[LeaseWorker] Held stock reconciliation failed:', err);
+    }
+  }
+
   start(intervalMs: number = 30000): void {
     if (this.timer) return;
+    this.reconcileHeldStock().catch(() => {});
     console.log(`[LeaseWorker] Started native PostgreSQL worker (Polling interval: ${intervalMs}ms).`);
     this.timer = setInterval(() => {
       this.processExpiredLeases().catch(() => {});

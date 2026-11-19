@@ -26,7 +26,14 @@ export function requireAuth(req: Request, _res: Response, next: NextFunction): v
 
   const token = authHeader.split(' ')[1];
   try {
-    const decoded = jwt.verify(token, config.jwtSecret) as AuthUser;
+    const decoded = jwt.verify(token, config.jwtSecret, {
+      algorithms: ['HS256'],
+    }) as AuthUser & { type?: string };
+
+    if (decoded.type === 'refresh') {
+      throw new AppError(401, 'INVALID_TOKEN', 'Refresh tokens cannot be used for API access');
+    }
+
     req.user = {
       id: decoded.id,
       email: decoded.email,
@@ -34,6 +41,9 @@ export function requireAuth(req: Request, _res: Response, next: NextFunction): v
     };
     next();
   } catch (err) {
+    if (err instanceof AppError) {
+      throw err;
+    }
     throw new AppError(401, 'INVALID_TOKEN', 'Token is expired or invalid');
   }
 }

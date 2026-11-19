@@ -13,10 +13,16 @@ import {
   CheckCircle2, 
   AlertCircle, 
   Store, 
-  Sparkles,
-  ShoppingBag
+  ShoppingBag,
+  KeyRound
 } from 'lucide-react';
 import { api, getStoredToken, UserProfile } from '../../lib/api';
+
+function getRoleDestination(role?: string): string {
+  if (role === 'ADMIN') return '/regulator';
+  if (role === 'STORE_STAFF' || role === 'PHARMACY_STAFF') return '/merchant';
+  return '/';
+}
 
 export default function LoginPage() {
   const router = useRouter();
@@ -70,34 +76,28 @@ export default function LoginPage() {
         }
         const res = await api.register(email.trim(), password);
         setCurrentUser(res.user);
-        setSuccessMessage('Account registered successfully! Welcome to MedRescue.');
-        setTimeout(() => router.push('/'), 1200);
+        setSuccessMessage('Account registered! Redirecting to marketplace...');
+        setTimeout(() => router.push('/'), 700);
       } else {
         const res = await api.login(email.trim(), password);
         setCurrentUser(res.user);
-        setSuccessMessage('Signed in successfully.');
-        setTimeout(() => router.push('/'), 1000);
+        const dest = getRoleDestination(res.user?.role);
+        setSuccessMessage(`Signed in as ${res.user?.email}. Redirecting...`);
+        setTimeout(() => router.push(dest), 600);
       }
     } catch (err: any) {
-      setErrorMessage(err.message || 'Authentication failed. Please verify your credentials.');
+      setErrorMessage(err.message || 'Authentication failed. Please verify your email and password.');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleQuickLogin = async (userEmail: string) => {
-    setLoading(true);
+  const fillCredentials = (demoEmail: string) => {
+    setMode('LOGIN');
     setErrorMessage(null);
-    try {
-      const res = await api.login(userEmail, 'Password@123456');
-      setCurrentUser(res.user);
-      setSuccessMessage(`Signed in as ${userEmail}`);
-      setTimeout(() => router.push('/'), 800);
-    } catch (err: any) {
-      setErrorMessage(err.message || 'Demo login failed');
-    } finally {
-      setLoading(false);
-    }
+    setSuccessMessage(null);
+    setEmail(demoEmail);
+    setPassword('Password@123456');
   };
 
   const handleSignOut = () => {
@@ -106,7 +106,7 @@ export default function LoginPage() {
     setEmail('');
     setPassword('');
     setConfirmPassword('');
-    setSuccessMessage('You have been signed out successfully.');
+    setSuccessMessage('You have been signed out. Enter credentials below to sign in.');
   };
 
   return (
@@ -121,102 +121,109 @@ export default function LoginPage() {
             <span className="font-black text-lg tracking-tight text-[#12263F]">
               MedRescue
             </span>
-            <span className="text-xs text-gray-500 font-medium block -mt-0.5">Medicine Clearance</span>
+            <span className="text-xs text-gray-500 font-medium block -mt-0.5">Medicine Clearance Authentication</span>
           </div>
         </Link>
 
         <Link
           href="/"
-          className="text-sm font-extrabold text-emerald-800 hover:text-emerald-950 transition-colors flex items-center gap-1.5"
+          className="text-sm font-extrabold text-emerald-800 hover:text-emerald-950 transition-colors min-h-[44px] py-2 px-3 inline-flex items-center gap-1.5"
         >
           <ShoppingBag className="w-4 h-4" />
-          Back to Medicines
+          Back to Marketplace
         </Link>
       </header>
 
       {/* Main Container */}
-      <main className="flex-1 flex items-center justify-center px-4 py-12">
+      <main className="flex-1 flex items-center justify-center px-4 py-10">
         <div className="w-full max-w-md">
-          {/* Card Container */}
           <div className="bg-white border-2 border-gray-300 rounded-3xl p-6 sm:p-8 shadow-sm relative overflow-hidden">
-            {/* Error & Success Alerts */}
             {errorMessage && (
               <div className="mb-5 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs flex items-start gap-2.5 animate-in fade-in duration-200">
                 <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
-                <span className="leading-relaxed">{errorMessage}</span>
+                <span className="leading-relaxed font-semibold">{errorMessage}</span>
               </div>
             )}
 
             {successMessage && (
               <div className="mb-5 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-start gap-2.5 animate-in fade-in duration-200">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                <span className="leading-relaxed">{successMessage}</span>
+                <span className="leading-relaxed font-semibold">{successMessage}</span>
               </div>
             )}
 
-            {/* View A: Already Logged In */}
-            {currentUser ? (
-              <div className="text-center py-2 space-y-6">
+            {checkingAuth ? (
+              <div className="text-center py-12 space-y-3">
+                <div className="w-8 h-8 border-2 border-emerald-800 border-t-transparent rounded-full animate-spin mx-auto" />
+                <p className="text-xs text-gray-500 font-medium">Checking account session...</p>
+              </div>
+            ) : currentUser ? (
+              <div className="text-center py-2 space-y-5">
                 <div className="w-16 h-16 rounded-full bg-emerald-50 border-2 border-emerald-200 flex items-center justify-center mx-auto text-emerald-800">
                   <User className="w-8 h-8" />
                 </div>
 
                 <div>
-                  <h1 className="text-xl font-black text-[#12263F]">Your Account</h1>
-                  <p className="text-xs text-gray-500 mt-1 font-mono">{currentUser.email}</p>
+                  <h1 className="text-xl font-black text-[#12263F]">Active Session</h1>
+                  <p className="text-xs text-gray-600 mt-1 font-mono font-bold">{currentUser.email}</p>
                 </div>
 
-                {/* Persona Details Badge */}
                 <div className="p-4 rounded-2xl bg-[#F9FAF7] border-2 border-gray-200 text-left space-y-2.5">
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-gray-500 font-bold">Account Role:</span>
-                    <span className="font-extrabold text-emerald-800 uppercase px-2.5 py-0.5 rounded-full bg-emerald-100 border border-emerald-300 text-[10px]">
-                      {currentUser.role}
+                    <span className="font-extrabold text-emerald-900 uppercase px-2.5 py-0.5 rounded-full bg-emerald-100 border border-emerald-300 text-[10px]">
+                      {currentUser.role === 'ADMIN'
+                        ? 'Platform Regulator (MoH)'
+                        : currentUser.role === 'STORE_STAFF' || currentUser.role === 'PHARMACY_STAFF'
+                        ? 'Pharmacy Store Staff'
+                        : 'Customer'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-gray-500 font-bold">Customer Rating:</span>
+                    <span className="text-gray-500 font-bold">Reliability Score:</span>
                     <span className="font-mono font-black text-emerald-800">
-                      {currentUser.reliabilityScore} / 100
+                      {currentUser.reliabilityScore ?? 100} / 100
                     </span>
-                  </div>
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-gray-500 font-bold">Hold Duration:</span>
-                    <span className="text-[#12263F] font-extrabold">2 Hours per Medicine</span>
                   </div>
                 </div>
 
-                {/* Actions */}
                 <div className="space-y-2.5 pt-2">
                   <Link
-                    href="/"
+                    href={getRoleDestination(currentUser.role)}
                     className="w-full py-3.5 px-4 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-xs transition-colors min-h-[48px]"
                   >
-                    Browse Medicines
+                    <span>
+                      {currentUser.role === 'ADMIN'
+                        ? 'Go to Regulator Portal'
+                        : currentUser.role === 'STORE_STAFF' || currentUser.role === 'PHARMACY_STAFF'
+                        ? 'Go to Store Portal'
+                        : 'Go to Medicine Marketplace'}
+                    </span>
                     <ArrowRight className="w-4 h-4" />
                   </Link>
 
                   <button
                     onClick={handleSignOut}
-                    className="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-red-50 hover:text-red-700 text-gray-700 font-bold text-xs border-2 border-gray-200 hover:border-red-200 flex items-center justify-center gap-2 transition-colors min-h-[44px]"
+                    className="w-full py-3 px-4 rounded-xl bg-white hover:bg-red-50 hover:text-red-700 text-[#12263F] font-extrabold text-xs border-2 border-gray-300 hover:border-red-300 flex items-center justify-center gap-2 transition-colors min-h-[48px]"
                   >
-                    <LogOut className="w-4 h-4 text-red-500" />
-                    Sign Out
+                    <LogOut className="w-4 h-4 text-red-600" />
+                    <span>Sign Out of This Account</span>
                   </button>
                 </div>
               </div>
             ) : (
-              /* View B: Login or Register Form */
               <div>
                 {/* Mode Selector */}
-                <div className="flex border-b-2 border-gray-200 mb-6 pb-2">
+                <div role="tablist" className="flex border-b-2 border-gray-200 mb-6 pb-2">
                   <button
                     type="button"
+                    role="tab"
+                    aria-selected={mode === 'LOGIN'}
                     onClick={() => {
                       setMode('LOGIN');
                       setErrorMessage(null);
                     }}
-                    className={`flex-1 pb-2 text-sm font-extrabold transition-all border-b-2 ${
+                    className={`flex-1 min-h-[44px] flex items-center justify-center pt-2 pb-2 text-sm font-extrabold transition-all border-b-2 ${
                       mode === 'LOGIN'
                         ? 'border-emerald-800 text-emerald-800'
                         : 'border-transparent text-gray-500 hover:text-gray-900'
@@ -226,11 +233,13 @@ export default function LoginPage() {
                   </button>
                   <button
                     type="button"
+                    role="tab"
+                    aria-selected={mode === 'REGISTER'}
                     onClick={() => {
                       setMode('REGISTER');
                       setErrorMessage(null);
                     }}
-                    className={`flex-1 pb-2 text-sm font-extrabold transition-all border-b-2 ${
+                    className={`flex-1 min-h-[44px] flex items-center justify-center pt-2 pb-2 text-sm font-extrabold transition-all border-b-2 ${
                       mode === 'REGISTER'
                         ? 'border-emerald-800 text-emerald-800'
                         : 'border-transparent text-gray-500 hover:text-gray-900'
@@ -242,24 +251,24 @@ export default function LoginPage() {
 
                 <div className="mb-5 text-center">
                   <h1 className="text-xl font-black text-[#12263F]">
-                    {mode === 'LOGIN' ? 'Welcome Back' : 'Create Free Account'}
+                    {mode === 'LOGIN' ? 'Sign In to MedRescue' : 'Create Customer Account'}
                   </h1>
                   <p className="text-xs text-gray-500 mt-1 font-medium">
                     {mode === 'LOGIN'
-                      ? 'Sign in to hold clearance medicines for counter pickup'
-                      : 'Join to reserve medicines near you at discount prices'}
+                      ? 'Sign in with your Customer, Pharmacy Staff, or Regulator credentials'
+                      : 'Register a customer account to reserve near-expiry medicines'}
                   </p>
                 </div>
 
-                {/* Form */}
                 <form onSubmit={handleAuthSubmit} className="space-y-4">
                   <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1.5">
+                    <label htmlFor="login-email" className="block text-xs font-bold text-gray-700 mb-1.5">
                       Email Address
                     </label>
                     <div className="relative">
                       <Mail className="w-4 h-4 text-gray-400 absolute left-3 top-3.5" />
                       <input
+                        id="login-email"
                         type="email"
                         required
                         value={email}
@@ -271,12 +280,13 @@ export default function LoginPage() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1.5">
+                    <label htmlFor="login-password" className="block text-xs font-bold text-gray-700 mb-1.5">
                       Password
                     </label>
                     <div className="relative">
                       <Lock className="w-4 h-4 text-gray-400 absolute left-3 top-3.5" />
                       <input
+                        id="login-password"
                         type="password"
                         required
                         value={password}
@@ -294,12 +304,13 @@ export default function LoginPage() {
 
                   {mode === 'REGISTER' && (
                     <div>
-                      <label className="block text-xs font-bold text-gray-700 mb-1.5">
+                      <label htmlFor="login-confirm-password" className="block text-xs font-bold text-gray-700 mb-1.5">
                         Confirm Password
                       </label>
                       <div className="relative">
                         <Lock className="w-4 h-4 text-gray-400 absolute left-3 top-3.5" />
                         <input
+                          id="login-confirm-password"
                           type="password"
                           required
                           value={confirmPassword}
@@ -317,84 +328,80 @@ export default function LoginPage() {
                     className="w-full py-3.5 px-4 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-xs transition-all disabled:opacity-50 mt-2 min-h-[48px]"
                   >
                     {loading ? (
-                      'Processing...'
+                      'Signing In...'
                     ) : mode === 'LOGIN' ? (
                       <>
-                        Sign In
+                        <span>Sign In</span>
                         <ArrowRight className="w-4 h-4" />
                       </>
                     ) : (
                       <>
-                        Create Account
+                        <span>Create Account</span>
                         <ArrowRight className="w-4 h-4" />
                       </>
                     )}
                   </button>
                 </form>
 
-                {/* Quick Demo Switcher */}
+                {/* Demo Credentials Reference (Fills inputs so user manually clicks Sign In) */}
                 <div className="mt-6 pt-5 border-t-2 border-gray-200">
-                  <div className="flex items-center justify-between mb-2.5">
-                    <span className="text-[10px] uppercase font-bold tracking-wider text-gray-500 flex items-center gap-1">
-                      <Sparkles className="w-3 h-3 text-emerald-800" />
-                      Quick 1-Click Sign In
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-[11px] uppercase font-extrabold tracking-wider text-gray-500 flex items-center gap-1.5">
+                      <KeyRound className="w-3.5 h-3.5 text-emerald-800" />
+                      <span>Demo Credentials Reference</span>
                     </span>
-                    <span className="text-[10px] text-gray-400 font-semibold">Demo Accounts</span>
+                    <span className="text-[10px] text-gray-500 font-mono">Pass: Password@123456</span>
                   </div>
+                  <p className="text-[11px] text-gray-500 mb-2.5">
+                    Click any role below to fill the email &amp; password fields, then press <strong>Sign In</strong>:
+                  </p>
 
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="space-y-1.5 text-xs">
                     <button
                       type="button"
-                      disabled={loading}
-                      onClick={() => handleQuickLogin('sopheap.customer@gmail.com')}
-                      className="p-2.5 rounded-xl bg-[#F9FAF7] hover:bg-emerald-50 border-2 border-gray-200 hover:border-emerald-300 text-left transition-all group"
+                      onClick={() => fillCredentials('sopheap.customer@gmail.com')}
+                      className="w-full px-3 py-2 rounded-xl bg-[#F9FAF7] hover:bg-emerald-50 border border-gray-200 hover:border-emerald-300 flex items-center justify-between text-left transition-colors"
                     >
-                      <div className="text-xs font-bold text-[#12263F] group-hover:text-emerald-900">
-                        Sopheap
+                      <div>
+                        <span className="font-extrabold text-[#12263F]">Customer Account</span>
+                        <span className="block font-mono text-[11px] text-gray-600">sopheap.customer@gmail.com</span>
                       </div>
-                      <div className="text-[10px] text-emerald-700 font-semibold">Customer (Reliable)</div>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-900">
+                        Marketplace
+                      </span>
                     </button>
 
                     <button
                       type="button"
-                      disabled={loading}
-                      onClick={() => handleQuickLogin('vichea.customer@gmail.com')}
-                      className="p-2.5 rounded-xl bg-[#F9FAF7] hover:bg-amber-50 border-2 border-gray-200 hover:border-amber-300 text-left transition-all group"
+                      onClick={() => fillCredentials('staff.store1@medrescue.app')}
+                      className="w-full px-3 py-2 rounded-xl bg-[#F9FAF7] hover:bg-emerald-50 border border-gray-200 hover:border-emerald-300 flex items-center justify-between text-left transition-colors"
                     >
-                      <div className="text-xs font-bold text-[#12263F] group-hover:text-amber-900">
-                        Vichea
+                      <div>
+                        <span className="font-extrabold text-[#12263F]">Pharmacy Store Staff</span>
+                        <span className="block font-mono text-[11px] text-gray-600">staff.store1@medrescue.app</span>
                       </div>
-                      <div className="text-[10px] text-amber-700 font-semibold">Customer (Low Rating)</div>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-900">
+                        Store &amp; Scanner
+                      </span>
                     </button>
 
                     <button
                       type="button"
-                      disabled={loading}
-                      onClick={() => handleQuickLogin('staff.store1@medrescue.app')}
-                      className="p-2.5 rounded-xl bg-[#F9FAF7] hover:bg-emerald-50 border-2 border-gray-200 hover:border-emerald-300 text-left transition-all group"
+                      onClick={() => fillCredentials('admin@medrescue.app')}
+                      className="w-full px-3 py-2 rounded-xl bg-[#F9FAF7] hover:bg-emerald-50 border border-gray-200 hover:border-emerald-300 flex items-center justify-between text-left transition-colors"
                     >
-                      <div className="text-xs font-bold text-[#12263F] group-hover:text-emerald-900">
-                        Central Pharmacy
+                      <div>
+                        <span className="font-extrabold text-[#12263F]">Platform Regulator (MoH)</span>
+                        <span className="block font-mono text-[11px] text-gray-600">admin@medrescue.app</span>
                       </div>
-                      <div className="text-[10px] text-gray-500 font-semibold">Store Counter Staff</div>
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={loading}
-                      onClick={() => handleQuickLogin('admin@medrescue.app')}
-                      className="p-2.5 rounded-xl bg-[#F9FAF7] hover:bg-purple-50 border-2 border-gray-200 hover:border-purple-300 text-left transition-all group"
-                    >
-                      <div className="text-xs font-bold text-[#12263F] group-hover:text-purple-900">
-                        Platform Admin
-                      </div>
-                      <div className="text-[10px] text-purple-700 font-semibold">Verifier</div>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-900">
+                        Regulator Portal
+                      </span>
                     </button>
                   </div>
                 </div>
 
-                {/* Regulatory Notice */}
-                <div className="mt-5 p-3 rounded-xl bg-gray-50 border border-gray-200 text-xs flex items-center gap-2.5">
+                <div className="mt-4 p-3 rounded-xl bg-gray-50 border border-gray-200 text-xs flex items-center gap-2.5">
                   <Store className="w-4 h-4 text-emerald-800 shrink-0" />
                   <div className="text-[11px] text-gray-600 font-medium">
                     Pharmacies require Ministry of Health license verification to list medicines.
@@ -406,9 +413,8 @@ export default function LoginPage() {
         </div>
       </main>
 
-      {/* Footer */}
       <footer className="py-4 text-center text-xs text-gray-500 border-t-2 border-gray-200 bg-white">
-        MedRescue • Senior & Accessible Medicine Clearance
+        MedRescue • Verified Near-Expiry Medicine Clearance Marketplace
       </footer>
     </div>
   );

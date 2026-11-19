@@ -90,6 +90,8 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
   background: #FFFFFF;
   color: #0D5C3A;
   padding: 6px 12px;

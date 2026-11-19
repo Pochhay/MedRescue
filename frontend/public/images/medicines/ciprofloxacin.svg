@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" fill="none">
+  <rect width="240" height="180" rx="16" fill="#ECFEFF"/>
+  <circle cx="190" cy="40" r="50" fill="#CFFAFE" opacity="0.7"/>
+  <circle cx="42" cy="145" r="45" fill="#A5F3FC" opacity="0.5"/>
+  <!-- Box -->
+  <rect x="38" y="32" width="112" height="116" rx="10" fill="#FFFFFF" stroke="#0E7490" stroke-width="2.5"/>
+  <path d="M39.5 42C39.5 37.3056 43.3056 33.5 48 33.5H140C144.694 33.5 148.5 37.3056 148.5 42V58H39.5V42Z" fill="#0E7490"/>
+  <text x="49" y="49" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="9.5" font-weight="800" letter-spacing="0.06em">STERILE OPHTHALMIC</text>
+  <text x="48" y="76" fill="#12263F" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900">CIPROFLOXACIN</text>
+  <rect x="48" y="83" width="60" height="18" rx="5" fill="#CFFAFE"/>
+  <text x="54" y="95" fill="#0E7490" font-family="monospace" font-size="10.5" font-weight="800">0.3% w/v</text>
+  <text x="48" y="115" fill="#4B5563" font-family="system-ui, sans-serif" font-size="9.5" font-weight="600">Eye &amp; Ear Drops</text>
+  <text x="48" y="131" fill="#0E7490" font-family="system-ui, sans-serif" font-size="10" font-weight="800">5 mL Sterile Dropper</text>
+  <!-- Dropper Bottle -->
+  <path d="M174 34H186L190 54H170L174 34Z" fill="#0E7490"/>
+  <rect x="166" y="54" width="28" height="10" rx="3" fill="#E2E8F0" stroke="#0E7490" stroke-width="2"/>
+  <rect x="158" y="64" width="44" height="84" rx="10" fill="#FFFFFF" stroke="#0E7490" stroke-width="2.5"/>
+  <rect x="159.5" y="82" width="41" height="44" fill="#ECFEFF"/>
+  <text x="165" y="101" fill="#0E7490" font-family="system-ui, sans-serif" font-size="8.5" font-weight="900">EYE DROPS</text>
+  <text x="169" y="114" fill="#12263F" font-family="monospace" font-size="9" font-weight="800">5 mL</text>
+</svg>

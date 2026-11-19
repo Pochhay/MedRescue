@@ -9,7 +9,7 @@ export const redemptionRouter = Router();
 redemptionRouter.post(
   '/fulfill',
   requireAuth,
-  requireRole('STORE_STAFF', 'ADMIN'),
+  requireRole('STORE_STAFF'),
   validateBody(VerifyRedemptionSchema),
   async (req, res, next) => {
     try {

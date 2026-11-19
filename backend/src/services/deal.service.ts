@@ -3,10 +3,12 @@ import { daysUntilExpiry } from '../domain/dates.ts';
 import { evaluateTSSG } from '../domain/tssg.ts';
 import { calculateClampedDecay, calculateListingPrice } from '../domain/pricing.ts';
 import { calculateGeospatialScore } from '../domain/scoring.ts';
+import { batchCustomMeta, resolveDefaultBrand } from './inventory.service.ts';
 import type { SearchListingsQuery, ListingDealItem } from '../shared/contracts/listing.contract.ts';
 
 interface RawDealRow {
   batchId: string;
+  batchLot: string;
   expiryDate: Date;
   availableStock: number;
   unitCost: string;
@@ -41,6 +43,7 @@ export class DealService {
     let rawQuery = `
       SELECT 
         ib.id AS "batchId",
+        ib.batch_lot AS "batchLot",
         ib.expiry_date AS "expiryDate",
         ib.available_stock AS "availableStock",
         ib.unit_cost::text AS "unitCost",
@@ -113,9 +116,15 @@ export class DealService {
         row.fulfillmentReliability
       );
 
+      const custom = batchCustomMeta.get(row.batchId);
+      const brandName = custom?.brandName || resolveDefaultBrand(row.productName);
+
       evaluatedDeals.push({
         batchId: row.batchId,
+        batchLot: row.batchLot,
         productName: row.productName,
+        brandName,
+        imageUrl: custom?.imageUrl,
         activeIngredient: row.activeIngredient,
         categoryCode: row.categoryCode,
         dosageForm: row.dosageForm,

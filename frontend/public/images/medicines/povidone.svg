@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" fill="none">
+  <rect width="240" height="180" rx="16" fill="#FEF2F2"/>
+  <circle cx="195" cy="40" r="50" fill="#FEE2E2" opacity="0.7"/>
+  <circle cx="42" cy="145" r="45" fill="#FECACA" opacity="0.4"/>
+  <!-- Antiseptic Bottle -->
+  <rect x="102" y="20" width="36" height="14" rx="3" fill="#991B1B"/>
+  <path d="M88 48C88 39.1634 95.1634 32 104 32H136C144.837 32 152 39.1634 152 48V144C152 150.627 146.627 156 140 156H100C93.3726 156 88 150.627 88 144V48Z" fill="#7F1D1D" stroke="#450A0A" stroke-width="2.5"/>
+  <rect x="89.5" y="58" width="61" height="72" fill="#FFFFFF"/>
+  <rect x="89.5" y="58" width="61" height="16" fill="#B91C1C"/>
+  <text x="95" y="69" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="8.5" font-weight="800" letter-spacing="0.04em">FIRST AID ANTISEPTIC</text>
+  <text x="95" y="88" fill="#12263F" font-family="system-ui, sans-serif" font-size="10.5" font-weight="900">POVIDONE</text>
+  <text x="95" y="100" fill="#12263F" font-family="system-ui, sans-serif" font-size="10.5" font-weight="900">IODINE 10%</text>
+  <text x="95" y="114" fill="#B91C1C" font-family="monospace" font-size="9.5" font-weight="800">30 mL Solution</text>
+  <text x="95" y="125" fill="#6B7280" font-family="system-ui, sans-serif" font-size="8" font-weight="700">Topical Wound Care</text>
+</svg>

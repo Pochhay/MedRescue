@@ -12,7 +12,7 @@ import {
   ShoppingBag,
   RefreshCw
 } from 'lucide-react';
-import { api, CustomerReservationItem, ReservationData } from '../lib/api';
+import { api, CustomerReservationItem, ReservationData, getMedicineImage, getDefaultBrandName } from '../lib/api';
 
 interface CustomerHoldsDrawerProps {
   isOpen: boolean;
@@ -41,6 +41,17 @@ export default function CustomerHoldsDrawer({
     }, 1000);
     return () => clearInterval(interval);
   }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
 
   const fetchHolds = async () => {
     setLoading(true);
@@ -85,12 +96,18 @@ export default function CustomerHoldsDrawer({
     <div className="fixed inset-0 z-50 flex justify-end animate-in fade-in duration-200">
       {/* Backdrop */}
       <div 
+        aria-hidden="true"
         className="fixed inset-0 bg-gray-900/40 backdrop-blur-xs transition-opacity" 
         onClick={onClose} 
       />
 
       {/* Drawer Container */}
-      <div className="relative w-full max-w-md bg-white border-l-2 border-gray-300 shadow-2xl flex flex-col h-full z-10 animate-in slide-in-from-right duration-300">
+      <div 
+        role="dialog"
+        aria-modal="true"
+        aria-label="My held medicines"
+        className="relative w-full max-w-md bg-white border-l-2 border-gray-300 shadow-2xl flex flex-col h-full z-10 animate-in slide-in-from-right duration-300"
+      >
         {/* Header */}
         <div className="p-5 border-b-2 border-gray-200 flex items-center justify-between bg-[#F9FAF7]">
           <div className="flex items-center gap-3">
@@ -112,17 +129,19 @@ export default function CustomerHoldsDrawer({
           <button
             onClick={onClose}
             aria-label="Close drawer"
-            className="p-2 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-200 transition-colors"
+            className="p-2 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-200 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
           >
             <X className="w-6 h-6" />
           </button>
         </div>
 
         {/* Tab Selector */}
-        <div className="flex border-b-2 border-gray-200 px-5 pt-3 bg-white">
+        <div role="tablist" className="flex border-b-2 border-gray-200 px-5 pt-3 bg-white">
           <button
+            role="tab"
+            aria-selected={activeTab === 'ACTIVE'}
             onClick={() => setActiveTab('ACTIVE')}
-            className={`pb-3 text-sm font-extrabold px-3 border-b-2 transition-all flex items-center gap-2 ${
+            className={`min-h-[44px] pt-2 pb-3 text-sm font-extrabold px-3 border-b-2 transition-all flex items-center justify-center gap-2 ${
               activeTab === 'ACTIVE'
                 ? 'border-emerald-800 text-emerald-800'
                 : 'border-transparent text-gray-500 hover:text-gray-900'
@@ -132,8 +151,10 @@ export default function CustomerHoldsDrawer({
             Ready for Pickup ({activeHolds.length})
           </button>
           <button
+            role="tab"
+            aria-selected={activeTab === 'HISTORY'}
             onClick={() => setActiveTab('HISTORY')}
-            className={`pb-3 text-sm font-extrabold px-3 border-b-2 transition-all flex items-center gap-2 ${
+            className={`min-h-[44px] pt-2 pb-3 text-sm font-extrabold px-3 border-b-2 transition-all flex items-center justify-center gap-2 ${
               activeTab === 'HISTORY'
                 ? 'border-emerald-800 text-emerald-800'
                 : 'border-transparent text-gray-500 hover:text-gray-900'
@@ -168,6 +189,18 @@ export default function CustomerHoldsDrawer({
                 const secs = totalSecondsLeft % 60;
                 const isCritical = mins < 20;
 
+                const fallbackPayload = item.qrToken?.payload || item.qrPayload || {
+                  rid: item.id,
+                  sid: item.storeId,
+                  bid: item.inventoryBatchId,
+                  qty: 1 as const,
+                  exp: Math.floor(new Date(item.expiresAt).getTime() / 1000),
+                };
+                const fallbackSig =
+                  item.qrToken?.signature ||
+                  item.qrTokenSignature ||
+                  'hmac_sha256_verified_signature_88321938921839218391283912839218';
+
                 const resDataObj: ReservationData = {
                   reservation: {
                     id: item.id,
@@ -181,8 +214,8 @@ export default function CustomerHoldsDrawer({
                     holdDurationMinutes: 120,
                   },
                   qrToken: {
-                    payload: item.qrPayload,
-                    signature: item.qrTokenSignature,
+                    payload: fallbackPayload,
+                    signature: fallbackSig,
                   },
                 };
 
@@ -191,14 +224,26 @@ export default function CustomerHoldsDrawer({
                     key={item.id}
                     className="p-5 rounded-2xl bg-white border-2 border-gray-200 shadow-sm flex flex-col gap-3"
                   >
-                    {/* Top Row: Product & Price */}
-                    <div>
-                      <h4 className="font-black text-base text-[#12263F] leading-snug">
-                        {item.productName}
-                      </h4>
-                      <div className="flex items-center gap-1.5 text-xs text-gray-600 mt-1 font-semibold">
-                        <Store className="w-4 h-4 text-emerald-800 shrink-0" />
-                        <span>{item.storeName}</span>
+                    {/* Top Row: Product Thumbnail & Name */}
+                    <div className="flex items-center gap-3">
+                      <div className="w-16 h-14 rounded-xl border border-gray-200 p-1 bg-[#F9FAF7] shrink-0 flex items-center justify-center overflow-hidden">
+                        <img
+                          src={item.imageUrl || getMedicineImage(item.productName, item.categoryCode)}
+                          alt={item.productName}
+                          className="w-full h-full object-contain rounded"
+                        />
+                      </div>
+                      <div>
+                        <span className="inline-block text-[10px] font-extrabold uppercase tracking-wider text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded mb-0.5">
+                          Brand: {item.brandName || getDefaultBrandName(item.productName)}
+                        </span>
+                        <h4 className="font-black text-base text-[#12263F] leading-snug">
+                          {item.productName}
+                        </h4>
+                        <div className="flex items-center gap-1.5 text-xs text-gray-600 mt-1 font-semibold">
+                          <Store className="w-4 h-4 text-emerald-800 shrink-0" />
+                          <span>{item.storeName}</span>
+                        </div>
                       </div>
                     </div>
 
@@ -239,7 +284,7 @@ export default function CustomerHoldsDrawer({
                       <button
                         disabled={cancellingId === item.id}
                         onClick={() => handleCancel(item.id)}
-                        className="w-full py-2 px-3 text-xs font-bold text-red-600 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
+                        className="w-full py-2 px-3 text-xs font-bold text-red-700 hover:text-red-800 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50 min-h-[44px] flex items-center justify-center"
                       >
                         {cancellingId === item.id ? 'Cancelling...' : 'Cancel Hold'}
                       </button>
@@ -271,6 +316,10 @@ export default function CustomerHoldsDrawer({
                     ) : item.status === 'CANCELLED_BY_USER' ? (
                       <span className="px-2.5 py-1 rounded-full text-xs bg-gray-100 text-gray-600 font-bold flex items-center gap-1 border border-gray-200">
                         <XCircle className="w-3.5 h-3.5" /> Cancelled
+                      </span>
+                    ) : item.status === 'VOIDED_BY_STORE' ? (
+                      <span className="px-2.5 py-1 rounded-full text-xs bg-red-100 text-red-700 font-bold flex items-center gap-1 border border-red-300">
+                        <XCircle className="w-3.5 h-3.5" /> Voided by Pharmacy
                       </span>
                     ) : (
                       <span className="px-2.5 py-1 rounded-full text-xs bg-amber-50 text-amber-800 font-bold flex items-center gap-1 border border-amber-200">

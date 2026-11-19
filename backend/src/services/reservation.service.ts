@@ -164,17 +164,21 @@ export class ReservationService {
         throw new AppError(409, 'CANNOT_CANCEL', `Reservation is in ${reservation.status} status and cannot be cancelled`);
       }
 
-      // 1. Mark reservation as cancelled
-      await tx.reservation.update({
-        where: { id: reservationId },
+      // 1. Atomically transition status from HELD -> CANCELLED_BY_USER (prevents double-cancel race condition)
+      const updated = await tx.reservation.updateMany({
+        where: { id: reservationId, status: 'HELD' },
         data: { status: 'CANCELLED_BY_USER' },
       });
+
+      if (updated.count === 0) {
+        throw new AppError(409, 'CANNOT_CANCEL', 'Reservation was already cancelled, fulfilled, or expired');
+      }
 
       // 2. Restore available inventory stock
       await tx.$executeRaw`
         UPDATE inventory_batches
         SET available_stock = available_stock + 1,
-            held_stock = held_stock - 1,
+            held_stock = GREATEST(0, held_stock - 1),
             updated_at = NOW()
         WHERE id = ${reservation.inventoryBatchId}::uuid;
       `;
@@ -189,8 +193,57 @@ export class ReservationService {
   }
 
   /**
+   * Void Active Reservation by Store Staff (e.g., walk-in conflict or damaged physical unit)
+   * Verifies store ownership and atomically transitions HELD -> VOIDED_BY_STORE.
+   */
+  static async voidReservationByStore(staffUserId: string, reservationId: string): Promise<void> {
+    await prisma.$transaction(async (tx) => {
+      const reservation = await tx.reservation.findUnique({
+        where: { id: reservationId },
+        include: { store: true },
+      });
+
+      if (!reservation) {
+        throw new AppError(404, 'RESERVATION_NOT_FOUND', 'Reservation not found');
+      }
+
+      if (reservation.store.ownerId !== staffUserId) {
+        throw new AppError(403, 'FORBIDDEN', 'Cannot void a reservation belonging to another pharmacy');
+      }
+
+      if (reservation.status !== 'HELD') {
+        throw new AppError(409, 'CANNOT_VOID', `Reservation is in ${reservation.status} status and cannot be voided`);
+      }
+
+      const updated = await tx.reservation.updateMany({
+        where: { id: reservationId, status: 'HELD' },
+        data: { status: 'VOIDED_BY_STORE' },
+      });
+
+      if (updated.count === 0) {
+        throw new AppError(409, 'CANNOT_VOID', 'Reservation was already modified or fulfilled');
+      }
+
+      await tx.$executeRaw`
+        UPDATE inventory_batches
+        SET held_stock = GREATEST(0, held_stock - 1),
+            total_stock = GREATEST(available_stock, total_stock - 1),
+            updated_at = NOW()
+        WHERE id = ${reservation.inventoryBatchId}::uuid;
+      `;
+    });
+
+    reservationEventHub.notifyReservationUpdated({
+      event: 'CANCELLED',
+      reservationId,
+      status: 'VOIDED_BY_STORE',
+      message: 'Reservation voided by pharmacy counter staff.',
+    });
+  }
+
+  /**
    * Counter Redemption Verification Protocol
-   * Validates dynamic cryptographic HMAC token, lease expiration, and records audit ledger.
+   * Validates dynamic cryptographic HMAC token, lease expiration, store ownership, and records audit ledger.
    */
   static async verifyAndFulfill(
     pharmacistId: string,
@@ -198,13 +251,15 @@ export class ReservationService {
   ): Promise<RedemptionConfirmation> {
     const { reservationId, qrPayload, signature } = input;
 
-    // 1. Verify HMAC Signature
+    // 1. Verify HMAC Signature using constant-time comparison to prevent timing side-channels
     const expectedSignature = crypto
       .createHmac('sha256', config.tokenSigningSecret)
       .update(JSON.stringify(qrPayload))
       .digest('hex');
 
-    if (signature !== expectedSignature) {
+    const sigBuf = Buffer.from(signature, 'utf8');
+    const expBuf = Buffer.from(expectedSignature, 'utf8');
+    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
       throw new AppError(400, 'INVALID_QR_SIGNATURE', 'Cryptographic verification failed: QR token tampered or invalid');
     }
 
@@ -234,26 +289,38 @@ export class ReservationService {
         throw new AppError(404, 'RESERVATION_NOT_FOUND', 'Reservation not found');
       }
 
+      if (reservation.store.ownerId !== pharmacistId) {
+        throw new AppError(403, 'FORBIDDEN', 'Cannot fulfill a reservation issued for another pharmacy');
+      }
+
+      if (qrPayload.sid !== reservation.storeId || qrPayload.bid !== reservation.inventoryBatchId) {
+        throw new AppError(400, 'TOKEN_MISMATCH', 'QR payload store or batch reference does not match reservation');
+      }
+
       if (reservation.status !== 'HELD') {
         throw new AppError(409, 'INVALID_RESERVATION_STATUS', `Reservation cannot be fulfilled (Status: ${reservation.status})`);
       }
 
       const fulfilledAt = new Date();
 
-      // Update reservation status
-      await tx.reservation.update({
-        where: { id: reservationId },
+      // Atomic conditional status transition prevents double-redemption race condition
+      const updated = await tx.reservation.updateMany({
+        where: { id: reservationId, status: 'HELD' },
         data: {
           status: 'FULFILLED',
           fulfilledAt,
         },
       });
 
-      // Decrement held stock and total stock
+      if (updated.count === 0) {
+        throw new AppError(409, 'INVALID_RESERVATION_STATUS', 'Reservation has already been redeemed or released');
+      }
+
+      // Decrement held stock and total stock safely
       await tx.$executeRaw`
         UPDATE inventory_batches
-        SET held_stock = held_stock - 1,
-            total_stock = total_stock - 1,
+        SET held_stock = GREATEST(0, held_stock - 1),
+            total_stock = GREATEST(available_stock, total_stock - 1),
             updated_at = NOW()
         WHERE id = ${reservation.inventoryBatchId}::uuid;
       `;
@@ -331,10 +398,22 @@ export class ReservationService {
     };
   }
 
-  static async getCustomerReservations(userId: string) {
+  static async getCustomerReservations(userId: string, userRole?: string) {
+    // Strict tenant/user scoping:
+    // - CUSTOMER: strictly their own reservations (never leak other customers' holds or QR signatures)
+    // - STORE_STAFF: strictly reservations belonging to stores owned/operated by this staff member
+    // - ADMIN: regulatory overview across platform
+    const whereClause =
+      userRole === 'ADMIN'
+        ? {}
+        : userRole === 'STORE_STAFF'
+        ? { store: { ownerId: userId } }
+        : { userId };
+
     const reservations = await prisma.reservation.findMany({
-      where: { userId },
+      where: whereClause,
       orderBy: { createdAt: 'desc' },
+      take: 100,
       include: {
         inventoryBatch: {
           include: { product: true },
@@ -367,6 +446,10 @@ export class ReservationService {
         expiresAt: res.expiresAt.toISOString(),
         qrTokenSignature: res.qrTokenSignature,
         qrPayload,
+        qrToken: {
+          payload: qrPayload,
+          signature: res.qrTokenSignature,
+        },
         createdAt: res.createdAt.toISOString(),
       };
     });
