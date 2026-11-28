@@ -6,14 +6,15 @@ import { useRouter } from 'next/navigation';
 import Navbar from '../../components/Navbar';
 import CustomerHoldsDrawer from '../../components/CustomerHoldsDrawer';
 import ReservationModal from '../../components/ReservationModal';
-import { 
-  Camera, 
-  Upload, 
-  CheckCircle2, 
-  XCircle, 
-  Wifi, 
-  WifiOff, 
-  ShieldCheck, 
+import { useToast } from '../../components/ToastProvider';
+import {
+  Camera,
+  Upload,
+  CheckCircle2,
+  XCircle,
+  Wifi,
+  WifiOff,
+  ShieldCheck,
   RefreshCw,
   AlertOctagon,
   Clock,
@@ -21,27 +22,30 @@ import {
   QrCode,
   ShieldAlert,
   Lock,
-  Sparkles
+  ChevronDown,
+  Check,
+  ArrowRight,
 } from 'lucide-react';
-import { 
-  api, 
+import {
+  api,
   getStoredUser,
-  getMedicineImage, 
+  getMedicineImage,
   computeDeterministicSignature,
-  CustomerReservationItem, 
+  CustomerReservationItem,
   ReservationData,
-  QRPayload
+  QRPayload,
 } from '../../lib/api';
 import { sounds } from '../../lib/audio';
-import { 
-  saveOfflineRedemption, 
-  getPendingRedemptions, 
-  markRedemptionSynced, 
-  CachedRedemption 
+import {
+  saveOfflineRedemption,
+  getPendingRedemptions,
+  markRedemptionSynced,
+  CachedRedemption,
 } from '../../lib/offline-storage';
 
 export default function CounterScannerPage() {
   const router = useRouter();
+  const { showToast } = useToast();
   const [roleChecked, setRoleChecked] = useState<boolean>(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -87,7 +91,6 @@ export default function CounterScannerPage() {
   const [activeReservation, setActiveReservation] = useState<ReservationData | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  // Controls reader instance
   const controlsRef = useRef<any>(null);
 
   const loadHolds = async () => {
@@ -99,7 +102,6 @@ export default function CounterScannerPage() {
     }
   };
 
-  // Track online/offline status & load holds
   useEffect(() => {
     if (!roleChecked) return;
     setIsOnline(navigator.onLine);
@@ -123,11 +125,11 @@ export default function CounterScannerPage() {
     };
   }, [roleChecked]);
 
-  // Flush pending offline syncs
   const flushPendingSyncs = async () => {
     const pendings = await getPendingRedemptions();
     if (pendings.length === 0) return;
 
+    let syncedCount = 0;
     for (const item of pendings) {
       try {
         await api.verifyAndFulfill({
@@ -136,6 +138,7 @@ export default function CounterScannerPage() {
           signature: item.signature,
         });
         await markRedemptionSynced(item.id);
+        syncedCount += 1;
       } catch (err) {
         console.error('Failed to sync offline item:', err);
       }
@@ -143,9 +146,22 @@ export default function CounterScannerPage() {
     const updated = await getPendingRedemptions();
     setPendingSyncs(updated);
     await loadHolds();
+    if (syncedCount > 0) {
+      showToast(`Synced ${syncedCount} queued offline redemption(s).`, 'success');
+    }
   };
 
-  // Start live camera stream using @zxing/browser with TRY_HARDER hints
+  const toggleOnlineMode = () => {
+    const next = !isOnline;
+    setIsOnline(next);
+    showToast(
+      next
+        ? 'Switched to Online Counter Mode.'
+        : 'Offline PWA Mode enabled — verified passes will queue in IndexedDB.',
+      'info'
+    );
+  };
+
   const startCamera = async () => {
     setScannerError(null);
     setIsScanning(true);
@@ -181,7 +197,9 @@ export default function CounterScannerPage() {
       controlsRef.current = controls;
     } catch (err: any) {
       console.error('Camera init error:', err);
-      setScannerError('Camera access unavailable on this device. Use "Upload QR Image" or click a Customer Hold on the right to verify.');
+      setScannerError(
+        'Camera access unavailable on this device. Use "Upload QR Image" or click Verify Pass in the counter queue.'
+      );
       setIsScanning(false);
     }
   };
@@ -200,7 +218,6 @@ export default function CounterScannerPage() {
     };
   }, []);
 
-  // Parse and verify scanned QR payload
   const handleScannedText = async (text: string) => {
     setVerifying(true);
     setSuccessResult(null);
@@ -210,7 +227,9 @@ export default function CounterScannerPage() {
     try {
       const parsed = JSON.parse(text);
       if (!parsed.rid || !parsed.sig) {
-        throw new Error('Invalid MedRescue QR token: Missing reservation ID (rid) or HMAC signature (sig).');
+        throw new Error(
+          'Invalid MedRescue QR token: Missing reservation ID (rid) or HMAC signature (sig).'
+        );
       }
 
       const qrPayload: QRPayload = {
@@ -221,9 +240,7 @@ export default function CounterScannerPage() {
         exp: parsed.exp,
       };
 
-      // Check if simulated offline mode is active
       if (!isOnline) {
-        // Offline cryptographic verification before queueing in IndexedDB
         const expectedSig = computeDeterministicSignature(qrPayload);
         const isLegacyValid = parsed.sig.startsWith('hmac_sha256_verified_signature_');
         if (parsed.sig !== expectedSig && !isLegacyValid) {
@@ -243,10 +260,12 @@ export default function CounterScannerPage() {
           unitPrice: parsed.unitPrice || 2.21,
           quantity: 1,
           fulfilledAt: new Date().toISOString(),
-          message: 'Cryptographic signature verified offline via cached store key. Queued in IndexedDB for background sync.',
+          message:
+            'Cryptographic signature verified offline via cached store key. Queued in IndexedDB for background sync.',
         });
         const pendings = await getPendingRedemptions();
         setPendingSyncs(pendings);
+        showToast('Pass verified offline and queued in IndexedDB.', 'success');
         return;
       }
 
@@ -259,19 +278,20 @@ export default function CounterScannerPage() {
       sounds.playSuccessChime();
       setSuccessResult(res);
       await loadHolds();
+      showToast(`Verified pass for ${res.productName || 'medicine'}. Ready to dispense.`, 'success');
     } catch (err: any) {
       sounds.playErrorBuzzer();
-      setErrorResult(err.message || 'Verification rejected.');
+      const msg = err.message || 'Verification rejected.';
+      setErrorResult(msg);
+      showToast('Pass verification rejected by security verifier.', 'error');
     } finally {
       setVerifying(false);
     }
   };
 
-  // File fallback: decode image QR with multi-scale & quiet-zone padding resilience
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    // Reset input value so uploading the same file again still triggers onChange
     e.target.value = '';
 
     setScannerError(null);
@@ -290,7 +310,6 @@ export default function CounterScannerPage() {
         BarcodeFormat,
       } = zxing;
 
-      // Read file as DataURL so it works reliably across all browsers and headless environments
       const dataUrl = await new Promise<string>((resolve, reject) => {
         const fr = new FileReader();
         fr.onload = () => resolve(fr.result as string);
@@ -307,7 +326,6 @@ export default function CounterScannerPage() {
 
       let decodedText: string | null = null;
 
-      // 1. Try native BarcodeDetector API if available in browser
       if (typeof window !== 'undefined' && 'BarcodeDetector' in window) {
         try {
           const BarcodeDetectorClass = (window as any).BarcodeDetector;
@@ -321,7 +339,6 @@ export default function CounterScannerPage() {
         }
       }
 
-      // Helper to decode an offscreen canvas using both HybridBinarizer, GlobalHistogramBinarizer, and PURE_BARCODE
       const tryDecodeCanvas = (canvas: HTMLCanvasElement): string | null => {
         const ctx = canvas.getContext('2d', { willReadFrequently: true });
         if (!ctx) return null;
@@ -333,7 +350,8 @@ export default function CounterScannerPage() {
           if (alpha === 0) {
             luminances[j] = 0xff;
           } else {
-            luminances[j] = (306 * imageData[i] + 601 * imageData[i + 1] + 117 * imageData[i + 2] + 0x200) >> 10;
+            luminances[j] =
+              (306 * imageData[i] + 601 * imageData[i + 1] + 117 * imageData[i + 2] + 0x200) >> 10;
           }
         }
 
@@ -366,7 +384,6 @@ export default function CounterScannerPage() {
         return null;
       };
 
-      // 2. Multi-pass offscreen canvas decoding (original, padded white quiet-zone, scaled, and center-cropped for full screenshots)
       if (!decodedText) {
         const passes = [
           { scale: 1, pad: 0, cropCenter: false },
@@ -420,7 +437,6 @@ export default function CounterScannerPage() {
     }
   };
 
-  // Simulate scanning a specific active customer hold
   const handleSimulateHoldScan = (hold: CustomerReservationItem) => {
     const payload: QRPayload = hold.qrToken?.payload ||
       hold.qrPayload || {
@@ -435,22 +451,24 @@ export default function CounterScannerPage() {
       hold.qrTokenSignature ||
       computeDeterministicSignature(payload);
 
-    const qrJson = JSON.stringify({
-      rid: payload.rid,
-      sid: payload.sid,
-      bid: payload.bid,
-      qty: payload.qty,
-      exp: payload.exp,
-      sig,
-      productName: hold.productName,
-      unitPrice: hold.unitPriceAtHold,
-    });
-    handleScannedText(qrJson);
+    handleScannedText(
+      JSON.stringify({
+        rid: payload.rid,
+        sid: payload.sid,
+        bid: payload.bid,
+        qty: payload.qty,
+        exp: payload.exp,
+        sig,
+        productName: hold.productName,
+        unitPrice: hold.unitPriceAtHold,
+      })
+    );
   };
 
-  // Simulate a valid fresh pass if queue is empty
   const handleSimulateValidPass = () => {
-    const active = holds.find((h) => h.status === 'HELD' && new Date(h.expiresAt).getTime() > Date.now());
+    const active = holds.find(
+      (h) => h.status === 'HELD' && new Date(h.expiresAt).getTime() > Date.now()
+    );
     if (active) {
       handleSimulateHoldScan(active);
       return;
@@ -463,15 +481,9 @@ export default function CounterScannerPage() {
       exp: Math.floor(Date.now() / 1000) + 5400,
     };
     const sig = computeDeterministicSignature(payload);
-    handleScannedText(
-      JSON.stringify({
-        ...payload,
-        sig,
-      })
-    );
+    handleScannedText(JSON.stringify({ ...payload, sig }));
   };
 
-  // Simulate tampered quantity attack (qty=5)
   const handleSimulateTamperedQty = () => {
     const payload: QRPayload = {
       rid: 'res-attack-hoarding-99',
@@ -481,17 +493,9 @@ export default function CounterScannerPage() {
       exp: Math.floor(Date.now() / 1000) + 3600,
     };
     const validSigForOne = computeDeterministicSignature(payload);
-    // Attacker modifies qty from 1 to 5 in the QR code payload
-    handleScannedText(
-      JSON.stringify({
-        ...payload,
-        qty: 5,
-        sig: validSigForOne,
-      })
-    );
+    handleScannedText(JSON.stringify({ ...payload, qty: 5, sig: validSigForOne }));
   };
 
-  // Simulate forged HMAC signature
   const handleSimulateForgedSignature = () => {
     const payload: QRPayload = {
       rid: 'res-forged-token-88',
@@ -508,37 +512,33 @@ export default function CounterScannerPage() {
     );
   };
 
-  // Simulate expired 120-min hold pass
   const handleSimulateExpiredPass = () => {
     const expiredPayload: QRPayload = {
       rid: 'res-expired-lease-77',
       sid: 's001-central-phnom-penh',
       bid: 'b001-paracetamol-central',
       qty: 1,
-      exp: Math.floor(Date.now() / 1000) - 1800, // Expired 30 mins ago
+      exp: Math.floor(Date.now() / 1000) - 1800,
     };
     const validSig = computeDeterministicSignature(expiredPayload);
-    handleScannedText(
-      JSON.stringify({
-        ...expiredPayload,
-        sig: validSig,
-      })
-    );
+    handleScannedText(JSON.stringify({ ...expiredPayload, sig: validSig }));
   };
 
-  const activeHolds = holds.filter((h) => h.status === 'HELD' && new Date(h.expiresAt).getTime() > Date.now());
+  const activeHolds = holds.filter(
+    (h) => h.status === 'HELD' && new Date(h.expiresAt).getTime() > Date.now()
+  );
   const fulfilledHolds = holds.filter((h) => h.status === 'FULFILLED');
 
   if (!roleChecked) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F9FAF7] text-[#12263F]">
-        <div className="text-sm font-bold text-gray-500">Verifying counter staff authorization...</div>
+      <div className="min-h-screen flex items-center justify-center bg-[#F6F8F6] text-[#0F2438]">
+        <div className="text-sm font-semibold text-[#5A6B7C]">Verifying counter staff authorization...</div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F9FAF7] text-[#12263F]">
+    <div className="min-h-screen flex flex-col bg-[#F6F8F6] text-[#0F2438]">
       <Navbar
         radius={5000}
         onRadiusChange={() => {}}
@@ -547,83 +547,77 @@ export default function CounterScannerPage() {
         holdsCount={activeHolds.length}
       />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-        {/* Top Station Header Card */}
-        <div className="bg-white border-2 border-gray-300 rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-2xs">
-          <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-emerald-100 border border-emerald-300 flex items-center justify-center text-emerald-800 shrink-0">
-              <QrCode className="w-6 h-6" />
-            </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-xl sm:text-2xl font-black text-[#12263F]">
-                  Pharmacist Counter QR Verification
-                </h1>
-                <span className="text-xs font-extrabold uppercase px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300">
-                  HMAC-SHA256 Verifier
-                </span>
-              </div>
-              <p className="text-xs sm:text-sm text-gray-600 font-medium mt-0.5">
-                Central Community Pharmacy • Counter Terminal #01 • Verify customer pass before collecting cash
-              </p>
-            </div>
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+        {/* Flat Editorial Station Header */}
+        <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0F2438]">
+              Counter QR Verification
+            </h1>
+            <p className="text-sm text-[#5A6B7C] mt-1">
+              Central Community Pharmacy · Terminal #01 · Verify customer HMAC-SHA256 pass before collecting cash
+            </p>
           </div>
 
-          {/* Online / Offline PWA Resilience Controls */}
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <button
               type="button"
-              onClick={() => setIsOnline(!isOnline)}
-              title="Toggle between Online Mode and Offline IndexedDB Mode for testing PWA resilience"
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-extrabold border-2 transition-all min-h-[44px] ${
+              onClick={toggleOnlineMode}
+              title="Toggle Online Mode vs Offline IndexedDB resilience mode"
+              className={`inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition-colors min-h-[44px] ${
                 isOnline
-                  ? 'bg-emerald-50 text-emerald-900 border-emerald-300 hover:bg-emerald-100'
-                  : 'bg-amber-100 text-amber-950 border-amber-400 hover:bg-amber-200'
+                  ? 'bg-white text-[#065F46] border-[#A7F3D0] hover:bg-[#ECFDF5]'
+                  : 'bg-[#FFFBEB] text-[#92400E] border-[#FDE68A] hover:bg-amber-100'
               }`}
             >
-              {isOnline ? <Wifi className="w-4 h-4 text-emerald-800" /> : <WifiOff className="w-4 h-4 text-amber-900" />}
-              <span>{isOnline ? 'Online Mode (Click to Test Offline)' : 'Offline PWA Mode (IndexedDB Active)'}</span>
+              {isOnline ? (
+                <Wifi className="w-4 h-4 text-[#0B5D3B]" />
+              ) : (
+                <WifiOff className="w-4 h-4 text-[#92400E]" />
+              )}
+              <span>{isOnline ? 'Online · Test Offline' : 'Offline PWA · IndexedDB'}</span>
             </button>
 
             {pendingSyncs.length > 0 && (
               <button
+                type="button"
                 onClick={flushPendingSyncs}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold bg-amber-800 text-white hover:bg-amber-900 min-h-[44px]"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-[#92400E] text-white hover:bg-amber-900 min-h-[44px] transition-colors"
               >
-                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                <span>Sync {pendingSyncs.length} Queued Pass(es)</span>
+                <RefreshCw className="w-4 h-4" />
+                <span>Sync {pendingSyncs.length} Queued</span>
               </button>
             )}
 
             <Link
               href="/merchant"
-              className="px-3.5 py-2 rounded-xl bg-[#F4F5F2] hover:bg-gray-200 text-[#12263F] border border-gray-300 text-xs font-extrabold inline-flex items-center gap-1.5 min-h-[44px]"
+              className="px-3.5 py-2.5 rounded-xl bg-white hover:bg-[#EEF2EE] text-[#0F2438] border border-[#E1E7E3] text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 min-h-[44px] transition-colors"
             >
-              <Store className="w-4 h-4 text-emerald-800" />
-              <span>Store Inventory</span>
+              <Store className="w-4 h-4 text-[#0B5D3B]" />
+              <span>Store Portal</span>
             </Link>
           </div>
-        </div>
+        </header>
 
-        {/* Main 2-Column Layout: Left Scanner & Receipt (6 cols) | Right Active Counter Queue & Security Simulator (6 cols) */}
+        {/* Main 2-Column POS Workstation */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* LEFT COLUMN: Camera / File QR Scanner & Verification Receipt */}
+          {/* LEFT 6 COLS: Optical / Image Scanner & Live Receipt */}
           <div className="lg:col-span-6 space-y-5">
-            <div className="clarity-card bg-white p-6">
-              <div className="flex items-center justify-between mb-4 pb-3 border-b border-gray-200">
+            <section className="clarity-card p-5 sm:p-6 space-y-4">
+              <div className="flex items-start justify-between gap-3 pb-4 border-b border-[#E1E7E3]">
                 <div>
-                  <h2 className="font-black text-lg text-[#12263F]">1. Scan Customer Pickup Pass</h2>
-                  <p className="text-xs text-gray-600 font-medium">
-                    Use webcam, upload a screenshot of the QR pass, or select from the counter queue
+                  <h2 className="font-bold text-lg text-[#0F2438]">Scan Customer Pickup Pass</h2>
+                  <p className="text-xs sm:text-sm text-[#5A6B7C] mt-0.5">
+                    Use the counter camera, upload a QR screenshot, or verify directly from the queue.
                   </p>
                 </div>
-                <span className="text-xs font-bold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
+                <span className="text-xs font-medium text-[#0B5D3B] bg-[#ECF7F1] px-2.5 py-1 rounded-lg shrink-0">
                   Optical / Image
                 </span>
               </div>
 
-              {/* Camera Viewport Box */}
-              <div className="w-full aspect-4/3 max-h-[300px] rounded-2xl bg-[#F4F5F2] border-2 border-dashed border-gray-300 relative overflow-hidden flex items-center justify-center">
+              {/* Camera Viewport */}
+              <div className="w-full aspect-4/3 max-h-[290px] rounded-xl bg-[#F6F8F6] border border-dashed border-[#CBD5CE] relative overflow-hidden flex items-center justify-center">
                 <video
                   ref={videoRef}
                   className={`w-full h-full object-cover ${isScanning ? 'block' : 'hidden'}`}
@@ -633,41 +627,43 @@ export default function CounterScannerPage() {
 
                 {isScanning ? (
                   <div className="absolute inset-0 pointer-events-none flex flex-col items-center justify-center p-6">
-                    <div className="w-44 h-44 border-3 border-emerald-700 rounded-2xl relative shadow-lg">
-                      <div className="w-full h-1 bg-emerald-600 animate-pulse absolute top-1/2 -translate-y-1/2" />
+                    <div className="w-44 h-44 border-2 border-[#0B5D3B] rounded-2xl relative">
+                      <div className="w-full h-0.5 bg-emerald-500 animate-pulse absolute top-1/2 -translate-y-1/2" />
                     </div>
-                    <div className="text-xs font-extrabold text-white mt-3 bg-emerald-900/90 px-3.5 py-1.5 rounded-full">
+                    <div className="text-xs font-semibold text-white mt-3 bg-[#08482D]/90 px-3.5 py-1.5 rounded-full">
                       Position customer QR pass inside frame
                     </div>
                   </div>
                 ) : (
                   <div className="flex flex-col items-center justify-center text-center p-6 space-y-2.5">
-                    <div className="w-16 h-16 rounded-2xl bg-emerald-100 border border-emerald-300 flex items-center justify-center text-emerald-800">
-                      <Camera className="w-8 h-8" />
+                    <div className="w-14 h-14 rounded-2xl bg-[#ECF7F1] flex items-center justify-center text-[#0B5D3B]">
+                      <Camera className="w-7 h-7" />
                     </div>
                     <div>
-                      <h3 className="font-extrabold text-[#12263F] text-base">Camera Ready</h3>
-                      <p className="text-xs text-gray-600 max-w-xs mt-1 font-medium">
-                        Click <strong>Start Camera Scanner</strong> below, upload a QR image, or click <strong>Verify Pass</strong> on any active hold on the right.
+                      <div className="font-bold text-[#0F2438] text-base">Camera Ready</div>
+                      <p className="text-xs text-[#5A6B7C] max-w-xs mt-1 leading-relaxed">
+                        Start the camera scanner below, upload a pass image, or select an active hold in the counter queue.
                       </p>
                     </div>
                   </div>
                 )}
               </div>
 
-              {/* Scanner Action Buttons */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
+              {/* Scanner Controls */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {isScanning ? (
                   <button
+                    type="button"
                     onClick={stopCamera}
-                    className="py-3 px-4 rounded-xl text-sm font-extrabold bg-gray-200 hover:bg-gray-300 text-[#12263F] transition-colors min-h-[48px]"
+                    className="py-3 px-4 rounded-xl text-sm font-semibold bg-[#EEF2EE] hover:bg-[#E1E7E3] text-[#0F2438] transition-colors min-h-[48px]"
                   >
                     Stop Camera
                   </button>
                 ) : (
                   <button
+                    type="button"
                     onClick={startCamera}
-                    className="py-3 px-4 rounded-xl text-sm font-extrabold bg-emerald-800 hover:bg-emerald-900 text-white transition-colors shadow-xs flex items-center justify-center gap-2 min-h-[48px]"
+                    className="py-3 px-4 rounded-xl text-sm font-semibold bg-[#0B5D3B] hover:bg-[#08482D] text-white transition-colors shadow-xs flex items-center justify-center gap-2 min-h-[48px]"
                   >
                     <Camera className="w-4 h-4" />
                     <span>Start Camera Scanner</span>
@@ -675,198 +671,226 @@ export default function CounterScannerPage() {
                 )}
 
                 <button
+                  type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="py-3 px-4 rounded-xl text-sm font-extrabold bg-white hover:bg-gray-100 text-[#12263F] border-2 border-gray-300 transition-colors flex items-center justify-center gap-2 min-h-[48px]"
+                  className="py-3 px-4 rounded-xl text-sm font-semibold bg-white hover:bg-[#F6F8F6] text-[#0F2438] border border-[#E1E7E3] transition-colors flex items-center justify-center gap-2 min-h-[48px]"
                 >
-                  <Upload className="w-4 h-4 text-emerald-800" />
+                  <Upload className="w-4 h-4 text-[#0B5D3B]" />
                   <span>Upload QR Image</span>
                 </button>
                 <input
                   ref={fileInputRef}
                   type="file"
                   accept="image/*"
-                  className="hidden"
+                  className="sr-only"
                   onChange={handleFileUpload}
                 />
               </div>
 
               {scannerError && (
-                <div className="mt-3 p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs font-bold text-amber-900 text-center">
+                <div
+                  role="alert"
+                  className="p-3 rounded-xl bg-[#FFFBEB] text-xs font-medium text-[#92400E] text-center"
+                >
                   {scannerError}
                 </div>
               )}
-            </div>
+            </section>
 
-            {/* Verification Loading Indicator */}
+            {/* Verification Loading State */}
             {verifying && (
-              <div className="clarity-card bg-white p-6 text-center space-y-2">
-                <RefreshCw className="w-6 h-6 text-emerald-800 animate-spin mx-auto" />
-                <p className="text-sm font-extrabold text-[#12263F]">
-                  Verifying HMAC-SHA256 Signature &amp; Lease Timestamp...
+              <div className="clarity-card p-6 text-center space-y-2">
+                <RefreshCw className="w-5 h-5 text-[#0B5D3B] animate-spin mx-auto" />
+                <p className="text-sm font-semibold text-[#0F2438]">
+                  Verifying HMAC-SHA256 signature and lease timestamp...
                 </p>
               </div>
             )}
 
-            {/* SUCCESS VERIFICATION RECEIPT CARD */}
+            {/* SUCCESS VERIFICATION RECEIPT */}
             {successResult && (
-              <div className="clarity-card bg-emerald-50/90 border-2 border-emerald-600 p-6 shadow-lg animate-in fade-in">
-                <div className="flex items-center gap-3.5 mb-4">
-                  <div className="w-12 h-12 rounded-2xl bg-emerald-800 flex items-center justify-center text-white shrink-0">
-                    <CheckCircle2 className="w-7 h-7" />
+              <section
+                aria-live="polite"
+                className="rounded-2xl bg-white border border-[#A7F3D0] shadow-sm overflow-hidden"
+              >
+                <div className="px-5 py-4 bg-[#ECFDF5] border-b border-[#A7F3D0] flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-[#0B5D3B] flex items-center justify-center text-white shrink-0">
+                    <CheckCircle2 className="w-5 h-5" />
                   </div>
-                  <div>
-                    <span className="text-[11px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-200 text-emerald-950">
-                      HMAC-SHA256 Verified
-                    </span>
-                    <h3 className="font-black text-xl text-emerald-950 mt-0.5">
+                  <div className="min-w-0">
+                    <h3 className="font-bold text-base sm:text-lg text-[#065F46] leading-snug">
                       Pass Approved — Hand Over Medicine
                     </h3>
+                    <p className="text-xs text-[#0B5D3B] font-medium">
+                      HMAC-SHA256 signature verified
+                    </p>
                   </div>
                 </div>
 
-                <div className="bg-white p-4 rounded-2xl border-2 border-emerald-200 space-y-2.5 text-sm">
-                  <div className="flex items-center gap-3 pb-2.5 border-b border-gray-200">
-                    <img
-                      src={getMedicineImage(successResult.productName)}
-                      alt={successResult.productName}
-                      className="w-14 h-12 rounded-xl border border-gray-200 object-cover bg-[#F9FAF7]"
-                    />
-                    <div>
-                      <div className="font-black text-base text-[#12263F]">{successResult.productName}</div>
-                      <div className="text-xs font-mono font-bold text-emerald-800">
+                <div className="p-5 space-y-4">
+                  <div className="flex items-center gap-3 pb-3 border-b border-[#E1E7E3]">
+                    <div className="w-14 h-12 rounded-lg bg-[#F6F8F6] p-1 shrink-0 flex items-center justify-center overflow-hidden">
+                      <img
+                        src={getMedicineImage(successResult.productName)}
+                        alt={successResult.productName}
+                        className="w-full h-full object-contain"
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="font-bold text-base text-[#0F2438] truncate">
+                        {successResult.productName}
+                      </div>
+                      <div className="text-xs font-mono font-medium text-[#0B5D3B]">
                         Batch Lot: {successResult.batchLot}
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex justify-between items-center py-1">
-                    <span className="text-gray-600 font-bold">Quantity Approved:</span>
-                    <span className="font-mono font-black text-[#12263F]">1 Pack (TSSG Cap Q=1)</span>
-                  </div>
-
-                  {successResult.unitPrice && (
-                    <div className="flex justify-between items-center py-1 border-t border-gray-100">
-                      <span className="text-gray-600 font-bold">Collect Cash at Counter:</span>
-                      <span className="font-mono text-xl font-black text-emerald-800">
-                        ${Number(successResult.unitPrice).toFixed(2)}
-                      </span>
+                  <dl className="divide-y divide-[#E1E7E3] text-sm">
+                    <div className="py-2 flex justify-between items-center">
+                      <dt className="text-[#5A6B7C]">Quantity Approved</dt>
+                      <dd className="font-mono font-semibold text-[#0F2438]">
+                        1 Pack (TSSG Cap Q=1)
+                      </dd>
                     </div>
-                  )}
+                    {successResult.unitPrice && (
+                      <div className="py-2.5 flex justify-between items-center">
+                        <dt className="text-[#0F2438] font-semibold">Collect Cash at Counter</dt>
+                        <dd className="font-mono text-2xl font-bold text-[#0B5D3B] tabular-nums">
+                          ${Number(successResult.unitPrice).toFixed(2)}
+                        </dd>
+                      </div>
+                    )}
+                    <div className="py-2 flex justify-between items-center text-xs">
+                      <dt className="text-[#5A6B7C]">Fulfilled At</dt>
+                      <dd className="font-mono font-medium text-[#3B4D61] tabular-nums">
+                        {new Date(successResult.fulfilledAt).toLocaleTimeString()}
+                      </dd>
+                    </div>
+                  </dl>
 
-                  <div className="flex justify-between items-center py-1 border-t border-gray-100 text-xs">
-                    <span className="text-gray-500 font-semibold">Fulfilled At:</span>
-                    <span className="font-mono font-bold text-gray-700">
-                      {new Date(successResult.fulfilledAt).toLocaleTimeString()}
-                    </span>
-                  </div>
+                  <p className="text-xs text-[#065F46] bg-[#F6F8F6] rounded-xl p-3 flex items-start gap-2 leading-relaxed">
+                    <ShieldCheck className="w-4 h-4 text-[#0B5D3B] shrink-0 mt-0.5" />
+                    <span>{successResult.message}</span>
+                  </p>
                 </div>
-
-                <p className="text-xs font-bold text-emerald-900 mt-3 flex items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4 text-emerald-800 shrink-0" />
-                  <span>{successResult.message}</span>
-                </p>
-              </div>
+              </section>
             )}
 
-            {/* ERROR / TAMPER REJECTION FEEDBACK CARD */}
+            {/* SECURITY REJECTION CARD */}
             {errorResult && (
-              <div className="clarity-card bg-red-50 border-2 border-red-500 p-6 shadow-lg animate-in fade-in">
-                <div className="flex items-center gap-3.5 mb-3">
-                  <div className="w-12 h-12 rounded-2xl bg-red-700 flex items-center justify-center text-white shrink-0">
-                    <AlertOctagon className="w-7 h-7" />
+              <section
+                role="alert"
+                className="rounded-2xl bg-white border border-[#FECACA] shadow-sm overflow-hidden"
+              >
+                <div className="px-5 py-4 bg-[#FEF2F2] border-b border-[#FECACA] flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-[#B91C1C] flex items-center justify-center text-white shrink-0">
+                    <AlertOctagon className="w-5 h-5" />
                   </div>
                   <div>
-                    <span className="text-[11px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-red-200 text-red-950">
-                      Security Gatekeeper Blocked
-                    </span>
-                    <h3 className="font-black text-xl text-red-950 mt-0.5">
+                    <h3 className="font-bold text-base sm:text-lg text-[#991B1B] leading-snug">
                       Do Not Dispense — Invalid Pass
                     </h3>
+                    <p className="text-xs text-[#991B1B] font-medium">
+                      Cryptographic security verifier blocked redemption
+                    </p>
                   </div>
                 </div>
 
-                <div className="p-4 rounded-xl bg-white border-2 border-red-200 text-sm font-bold text-red-900">
-                  {errorResult}
+                <div className="p-5 space-y-3">
+                  <div className="p-3.5 rounded-xl bg-[#FEF2F2] text-sm font-semibold text-[#991B1B]">
+                    {errorResult}
+                  </div>
+                  <p className="text-xs text-[#5A6B7C] leading-relaxed">
+                    Ask the customer to reopen their active reservation pass in MedRescue or place a fresh 120-minute hold.
+                  </p>
                 </div>
-
-                <p className="text-xs font-semibold text-red-800 mt-3">
-                  The cryptographic verifier rejected this QR token. Ask the customer to open their active pass in MedRescue or place a new hold.
-                </p>
-              </div>
+              </section>
             )}
           </div>
 
-          {/* RIGHT COLUMN: Live Counter Hold Queue & Cryptographic Defense Testbench */}
+          {/* RIGHT 6 COLS: Active Counter Hold Queue & Collapsible Security Testbench */}
           <div className="lg:col-span-6 space-y-5">
             {/* Active Counter Hold Queue */}
-            <div className="clarity-card bg-white p-6">
-              <div className="flex items-center justify-between mb-4 pb-3 border-b border-gray-200">
+            <section className="clarity-card p-5 sm:p-6 space-y-4">
+              <div className="flex items-start justify-between gap-3 pb-4 border-b border-[#E1E7E3]">
                 <div>
-                  <h2 className="font-black text-lg text-[#12263F] flex items-center gap-2">
-                    <span>2. Active Holds Waiting for Pickup</span>
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-100 text-emerald-900 border border-emerald-300">
-                      {activeHolds.length} Active
-                    </span>
+                  <h2 className="font-bold text-lg text-[#0F2438]">
+                    Active Holds Waiting for Pickup
                   </h2>
-                  <p className="text-xs text-gray-600 font-medium">
-                    Click <strong>Verify Pass</strong> to simulate scanning the customer&apos;s QR code at the counter
+                  <p className="text-xs sm:text-sm text-[#5A6B7C] mt-0.5">
+                    Select Verify Pass to redeem a customer&apos;s queued reservation at the counter.
                   </p>
                 </div>
+                <span className="px-2.5 py-1 rounded-full text-xs font-mono font-semibold tabular-nums bg-[#ECF7F1] text-[#065F46] shrink-0">
+                  {activeHolds.length} Active
+                </span>
               </div>
 
               {activeHolds.length === 0 ? (
-                <div className="p-6 rounded-2xl bg-[#F9FAF7] border border-gray-200 text-center space-y-3">
-                  <p className="text-sm font-bold text-gray-600">
+                <div className="p-6 rounded-xl bg-[#F6F8F6] text-center space-y-3.5">
+                  <p className="text-sm font-medium text-[#5A6B7C]">
                     No active holds waiting in the counter queue right now.
                   </p>
-                  <div className="flex flex-wrap justify-center gap-2">
-                    <Link
-                      href="/"
-                      className="px-4 py-2.5 rounded-xl bg-emerald-800 text-white text-xs font-extrabold hover:bg-emerald-900"
-                    >
-                      Hold a Medicine on Marketplace →
-                    </Link>
+                  <div className="flex flex-wrap justify-center gap-2.5">
                     <button
+                      type="button"
                       onClick={handleSimulateValidPass}
-                      className="px-4 py-2.5 rounded-xl bg-white border-2 border-gray-300 text-[#12263F] text-xs font-extrabold hover:bg-gray-100"
+                      className="px-4 py-2.5 rounded-xl bg-[#0B5D3B] hover:bg-[#08482D] text-white text-xs font-semibold min-h-[44px] transition-colors"
                     >
                       Simulate Sample Customer Pass
                     </button>
+                    <Link
+                      href="/"
+                      className="px-4 py-2.5 rounded-xl bg-white border border-[#E1E7E3] text-[#0F2438] text-xs font-semibold hover:bg-[#EEF2EE] inline-flex items-center gap-1 min-h-[44px] transition-colors"
+                    >
+                      <span>Open Marketplace</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
                   </div>
                 </div>
               ) : (
-                <div className="space-y-3">
+                <div className="divide-y divide-[#E1E7E3]">
                   {activeHolds.map((hold) => (
                     <div
                       key={hold.id}
-                      className="p-4 rounded-2xl bg-[#F9FAF7] border-2 border-gray-200 hover:border-emerald-700 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      className="py-3.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <img
-                          src={getMedicineImage(hold.productName, hold.categoryCode)}
-                          alt={hold.productName}
-                          className="w-14 h-12 rounded-xl border border-gray-300 object-cover bg-white shrink-0"
-                        />
+                        <div className="w-14 h-12 rounded-lg bg-[#F6F8F6] p-1 shrink-0 flex items-center justify-center overflow-hidden">
+                          <img
+                            src={getMedicineImage(hold.productName, hold.categoryCode)}
+                            alt={hold.productName}
+                            className="w-full h-full object-contain"
+                          />
+                        </div>
                         <div className="min-w-0">
-                          <div className="font-extrabold text-sm text-[#12263F] line-clamp-2 sm:truncate">
+                          <div className="font-bold text-sm text-[#0F2438] truncate">
                             {hold.productName}
                           </div>
-                          <div className="text-xs text-gray-600 font-mono">
-                            Pass: {hold.id.slice(0, 12)}... •{' '}
-                            <span className="font-black text-emerald-800">${hold.unitPriceAtHold.toFixed(2)}</span>
+                          <div className="text-xs text-[#5A6B7C] font-mono tabular-nums mt-0.5">
+                            Pass {hold.id.slice(0, 12)} ·{' '}
+                            <span className="font-bold text-[#0B5D3B]">
+                              ${hold.unitPriceAtHold.toFixed(2)}
+                            </span>
                           </div>
-                          <div className="text-[11px] text-emerald-800 font-bold flex items-center gap-1 mt-0.5">
-                            <Clock className="w-3 h-3" />
+                          <div className="text-xs text-[#0B5D3B] font-medium flex items-center gap-1 mt-0.5">
+                            <Clock className="w-3 h-3 shrink-0" />
                             <span>
-                              Valid until {new Date(hold.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                              Valid until{' '}
+                              {new Date(hold.expiresAt).toLocaleTimeString([], {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
                             </span>
                           </div>
                         </div>
                       </div>
 
                       <button
+                        type="button"
                         onClick={() => handleSimulateHoldScan(hold)}
-                        className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-extrabold shrink-0 min-h-[44px] flex items-center justify-center gap-1.5 shadow-2xs"
+                        className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-[#0B5D3B] hover:bg-[#08482D] text-white text-xs font-semibold shrink-0 min-h-[44px] flex items-center justify-center gap-1.5 transition-colors"
                       >
                         <QrCode className="w-4 h-4" />
                         <span>Verify Pass</span>
@@ -878,112 +902,116 @@ export default function CounterScannerPage() {
 
               {/* Recently Fulfilled History */}
               {fulfilledHolds.length > 0 && (
-                <div className="mt-5 pt-4 border-t border-gray-200">
-                  <div className="text-xs font-extrabold text-gray-500 uppercase tracking-wider mb-2.5">
+                <div className="pt-4 border-t border-[#E1E7E3] space-y-2.5">
+                  <div className="text-xs font-semibold text-[#5A6B7C]">
                     Recently Verified &amp; Dispensed ({fulfilledHolds.length})
                   </div>
-                  <div className="space-y-2">
+                  <div className="divide-y divide-[#E1E7E3] rounded-xl bg-[#F6F8F6] px-3.5">
                     {fulfilledHolds.slice(0, 3).map((item) => (
                       <div
                         key={item.id}
-                        className="px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 flex items-center justify-between text-xs"
+                        className="py-2.5 flex items-center justify-between gap-2 text-xs"
                       >
-                        <div className="font-bold text-[#12263F] truncate">{item.productName}</div>
-                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-extrabold border border-emerald-300 shrink-0">
-                          ✓ Dispensed (${item.unitPriceAtHold.toFixed(2)})
+                        <span className="font-semibold text-[#0F2438] truncate">
+                          {item.productName}
+                        </span>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#ECFDF5] text-[#065F46] font-mono font-semibold shrink-0 tabular-nums">
+                          <Check className="w-3 h-3" />
+                          <span>${item.unitPriceAtHold.toFixed(2)}</span>
                         </span>
                       </div>
                     ))}
                   </div>
                 </div>
               )}
-            </div>
+            </section>
 
-            {/* Cryptographic Security & Tamper Verification Testbench */}
-            <div className="clarity-card bg-white p-6">
-              <div className="flex items-center gap-2.5 mb-3">
-                <div className="w-9 h-9 rounded-xl bg-emerald-100 border border-emerald-300 flex items-center justify-center text-emerald-800">
-                  <Lock className="w-4 h-4" />
+            {/* Collapsible Cryptographic Security Testbench (native <details>, no heading in <summary>) */}
+            <details className="clarity-card med-disclosure overflow-hidden">
+              <summary className="px-5 py-4 flex items-center gap-3 hover:bg-[#F6F8F6] transition-colors min-h-[56px]">
+                <ChevronDown className="w-4 h-4 text-[#0B5D3B] disclosure-chevron shrink-0" />
+                <Lock className="w-4 h-4 text-[#0B5D3B] shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <span className="font-bold text-sm text-[#0F2438] block">
+                    Cryptographic Security Testbench
+                  </span>
+                  <span className="text-xs text-[#5A6B7C] block">
+                    Simulate valid tokens, hoarding tampers, forged HMAC signatures, and expired leases
+                  </span>
                 </div>
-                <div>
-                  <h3 className="font-black text-base text-[#12263F]">
-                    3. Cryptographic Security Testbench (Live Defense Demo)
-                  </h3>
-                  <p className="text-xs text-gray-600 font-medium">
-                    Test how the counter terminal defends against forged QR codes, hoarding, and expired passes
-                  </p>
+              </summary>
+
+              <div className="px-5 pb-5 pt-2 border-t border-[#E1E7E3] space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={handleSimulateValidPass}
+                    className="p-3.5 rounded-xl bg-[#ECFDF5] hover:bg-emerald-100/80 text-left transition-colors min-h-[68px]"
+                  >
+                    <div className="text-xs font-bold text-[#065F46] flex items-center gap-1.5">
+                      <CheckCircle2 className="w-4 h-4 text-[#0B5D3B] shrink-0" />
+                      <span>Valid Signed Pass</span>
+                    </div>
+                    <p className="text-xs text-[#3B4D61] mt-1">
+                      Authentic HMAC-SHA256 signature &amp; active lease (Q=1)
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleSimulateTamperedQty}
+                    className="p-3.5 rounded-xl bg-[#FEF2F2] hover:bg-red-100/80 text-left transition-colors min-h-[68px]"
+                  >
+                    <div className="text-xs font-bold text-[#991B1B] flex items-center gap-1.5">
+                      <ShieldAlert className="w-4 h-4 text-[#B91C1C] shrink-0" />
+                      <span>Hoarding Tamper (qty=5)</span>
+                    </div>
+                    <p className="text-xs text-[#7F1D1D] mt-1">
+                      Modified QR payload attempting to claim 5 packs
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleSimulateForgedSignature}
+                    className="p-3.5 rounded-xl bg-[#FEF2F2] hover:bg-red-100/80 text-left transition-colors min-h-[68px]"
+                  >
+                    <div className="text-xs font-bold text-[#991B1B] flex items-center gap-1.5">
+                      <XCircle className="w-4 h-4 text-[#B91C1C] shrink-0" />
+                      <span>Forged HMAC Signature</span>
+                    </div>
+                    <p className="text-xs text-[#7F1D1D] mt-1">
+                      Fake token signed without the store secret key
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleSimulateExpiredPass}
+                    className="p-3.5 rounded-xl bg-[#FFFBEB] hover:bg-amber-100/80 text-left transition-colors min-h-[68px]"
+                  >
+                    <div className="text-xs font-bold text-[#92400E] flex items-center gap-1.5">
+                      <Clock className="w-4 h-4 text-[#92400E] shrink-0" />
+                      <span>Expired 120m Lease</span>
+                    </div>
+                    <p className="text-xs text-[#78350F] mt-1">
+                      Pass presented after the 2-hour pickup window elapsed
+                    </p>
+                  </button>
                 </div>
+
+                {lastInspectedPayload && (
+                  <div className="p-3.5 rounded-xl bg-[#F6F8F6]">
+                    <div className="text-xs font-semibold text-[#5A6B7C] mb-1.5">
+                      Last Inspected Cryptographic QR Payload
+                    </div>
+                    <pre className="text-[11px] font-mono text-[#0F2438] overflow-x-auto whitespace-pre-wrap break-all">
+                      {lastInspectedPayload}
+                    </pre>
+                  </div>
+                )}
               </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-3">
-                <button
-                  type="button"
-                  onClick={handleSimulateValidPass}
-                  className="p-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 border-2 border-emerald-300 text-left transition-all"
-                >
-                  <div className="text-xs font-black text-emerald-950 flex items-center gap-1.5">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-800" />
-                    <span>Test Valid Signed Pass</span>
-                  </div>
-                  <p className="text-[11px] text-emerald-800 font-medium mt-1">
-                    Authentic HMAC-SHA256 signature &amp; active lease (Q=1)
-                  </p>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleSimulateTamperedQty}
-                  className="p-3 rounded-xl bg-red-50 hover:bg-red-100 border-2 border-red-300 text-left transition-all"
-                >
-                  <div className="text-xs font-black text-red-950 flex items-center gap-1.5">
-                    <ShieldAlert className="w-4 h-4 text-red-700" />
-                    <span>Test Hoarding Tamper (qty=5)</span>
-                  </div>
-                  <p className="text-[11px] text-red-800 font-medium mt-1">
-                    Simulates customer editing QR JSON to claim 5 packs
-                  </p>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleSimulateForgedSignature}
-                  className="p-3 rounded-xl bg-red-50 hover:bg-red-100 border-2 border-red-300 text-left transition-all"
-                >
-                  <div className="text-xs font-black text-red-950 flex items-center gap-1.5">
-                    <XCircle className="w-4 h-4 text-red-700" />
-                    <span>Test Forged HMAC Signature</span>
-                  </div>
-                  <p className="text-[11px] text-red-800 font-medium mt-1">
-                    Simulates fake QR code signed without store secret key
-                  </p>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleSimulateExpiredPass}
-                  className="p-3 rounded-xl bg-amber-50 hover:bg-amber-100 border-2 border-amber-300 text-left transition-all"
-                >
-                  <div className="text-xs font-black text-amber-950 flex items-center gap-1.5">
-                    <Clock className="w-4 h-4 text-amber-800" />
-                    <span>Test Expired 120m Lease</span>
-                  </div>
-                  <p className="text-[11px] text-amber-900 font-medium mt-1">
-                    Simulates pass presented after 2-hour hold window elapsed
-                  </p>
-                </button>
-              </div>
-
-              {lastInspectedPayload && (
-                <div className="mt-4 p-3 rounded-xl bg-[#F4F5F2] border border-gray-300">
-                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-gray-500 mb-1">
-                    Last Inspected Cryptographic QR Payload:
-                  </div>
-                  <pre className="text-[11px] font-mono text-[#12263F] overflow-x-auto whitespace-pre-wrap break-all">
-                    {lastInspectedPayload}
-                  </pre>
-                </div>
-              )}
-            </div>
+            </details>
           </div>
         </div>
       </main>

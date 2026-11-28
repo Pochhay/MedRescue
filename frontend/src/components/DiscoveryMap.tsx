@@ -284,32 +284,33 @@ export default function DiscoveryMap({
   };
 
   return (
-    <div className="relative w-full h-full min-h-[300px] sm:min-h-[360px] rounded-2xl overflow-hidden border-2 border-gray-300 shadow-sm bg-gray-50">
+    <div className="relative w-full h-full min-h-[280px] sm:min-h-[340px] rounded-2xl overflow-hidden border border-[#E1E7E3] shadow-2xs bg-[#EEF2EE]">
       <div ref={mapContainerRef} className="w-full h-full" />
 
-      {/* Recenter & Map Overlay Controls */}
-      <div className="absolute bottom-4 right-4 z-20 flex flex-col gap-2">
+      {/* Recenter Control — Offset above Leaflet attribution */}
+      <div className="absolute bottom-8 right-3 z-20 flex flex-col gap-2">
         <button
+          type="button"
           onClick={handleRecenter}
           title="Recenter map"
           aria-label="Recenter map"
-          className="min-w-[44px] min-h-[44px] flex items-center justify-center p-3 rounded-xl bg-white hover:bg-gray-50 text-gray-700 border-2 border-gray-300 shadow-md transition-all active:scale-95"
+          className="min-w-[44px] min-h-[44px] flex items-center justify-center p-2.5 rounded-xl bg-white hover:bg-[#F6F8F6] text-[#0F2438] border border-[#CBD5CE] shadow-md transition-all active:scale-95"
         >
-          <Locate className="w-5 h-5 text-emerald-800" />
+          <Locate className="w-5 h-5 text-[#0B5D3B]" />
         </button>
       </div>
 
-      {/* Map Legend Pill */}
-      <div className="absolute top-4 left-4 z-20 pointer-events-none">
-        <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/95 border-2 border-gray-300 backdrop-blur-md text-xs font-bold text-[#12263F] shadow-sm pointer-events-auto">
-          <span className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-800" />
+      {/* Map Legend Pill — Anchored bottom-left cleanly above Leaflet attribution */}
+      <div className="absolute bottom-8 left-3 z-20 pointer-events-none max-w-[calc(100%-80px)]">
+        <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/95 border border-[#CBD5CE] backdrop-blur-xs text-[11px] font-semibold text-[#0F2438] shadow-sm pointer-events-auto truncate">
+          <span className="flex items-center gap-1.5 shrink-0">
+            <span className="w-2 h-2 rounded-full bg-[#0B5D3B]" />
             <span>You</span>
           </span>
-          <span className="text-gray-300">•</span>
-          <span className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-600" />
-            <span>{deals.length === 1 ? deals[0].store.name : `${deals.length} Medicines`}</span>
+          <span className="text-[#CBD5CE]" aria-hidden="true">·</span>
+          <span className="flex items-center gap-1.5 min-w-0">
+            <span className="w-2 h-2 rounded-full bg-emerald-600 shrink-0" />
+            <span className="truncate">{deals.length === 1 ? deals[0].store.name : `${deals.length} Medicines`}</span>
           </span>
         </div>
       </div>

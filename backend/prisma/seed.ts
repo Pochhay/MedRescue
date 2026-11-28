@@ -341,15 +341,15 @@ async function main() {
 
   for (const store of storeRecords) {
     for (const prod of productRecords) {
-      // Create 2 near-expiry batches per product per store
-      // Batch 1: Expiring in 45 days (Category A safe, B safe if Cat B cutoff is 60d? Cat B cutoff is 60, so 45d is delisted for B)
-      const daysUntilExpiry1 = prod.categoryCode === CategoryCode.CAT_B ? 75 : 45;
-      const expiry1 = new Date(now.getTime() + daysUntilExpiry1 * 24 * 60 * 60 * 1000);
-      
+      // Create 2 near-expiry batches per product per store cleanly above the full TSSG threshold
       const safetyDays = prod.categoryCode === CategoryCode.CAT_A ? 30 :
                          prod.categoryCode === CategoryCode.CAT_B ? 60 :
                          prod.categoryCode === CategoryCode.CAT_C ? 14 : 7;
-      
+
+      const minSafeThreshold = safetyDays + prod.standardCourseDays;
+      const daysUntilExpiry1 = minSafeThreshold + 12;
+      const expiry1 = new Date(now.getTime() + daysUntilExpiry1 * 24 * 60 * 60 * 1000);
+
       const discountRate1 = calculateClampedDecay(daysUntilExpiry1, safetyDays);
       const retailPrice = Number(prod.baseRetailPrice);
       const discountPrice1 = calculateListingPrice(retailPrice, discountRate1);
@@ -367,8 +367,7 @@ async function main() {
         status: InventoryStatus.ACTIVE,
       });
 
-      // Batch 2: Expiring in 60-85 days
-      const daysUntilExpiry2 = prod.categoryCode === CategoryCode.CAT_B ? 85 : 60;
+      const daysUntilExpiry2 = minSafeThreshold + 28;
       const expiry2 = new Date(now.getTime() + daysUntilExpiry2 * 24 * 60 * 60 * 1000);
       const discountRate2 = calculateClampedDecay(daysUntilExpiry2, safetyDays);
       const discountPrice2 = calculateListingPrice(retailPrice, discountRate2);

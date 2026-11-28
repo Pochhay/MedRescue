@@ -41,6 +41,19 @@ export class DealService {
     const { lat, lng, radius, category, minDiscount, page, limit } = query;
 
     let rawQuery = `
+      WITH nearby_stores AS (
+        SELECT
+          s.id,
+          s.name,
+          s.address,
+          s.latitude,
+          s.longitude,
+          s.fulfillment_reliability,
+          ROUND(ST_Distance(s.location, ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography)::numeric, 1)::float AS "distanceMeters"
+        FROM stores s
+        WHERE s.is_verified = TRUE
+          AND ST_DWithin(s.location, ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography, $3)
+      )
       SELECT 
         ib.id AS "batchId",
         ib.batch_lot AS "batchLot",
@@ -60,16 +73,14 @@ export class DealService {
         s.latitude AS "storeLatitude",
         s.longitude AS "storeLongitude",
         s.fulfillment_reliability AS "fulfillmentReliability",
-        ROUND(ST_Distance(s.location, ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography)::numeric, 1)::float AS "distanceMeters"
+        s."distanceMeters"
       FROM inventory_batches ib
+      JOIN nearby_stores s ON ib.store_id = s.id
       JOIN products p ON ib.product_id = p.id
       JOIN categories c ON p.category_id = c.id
-      JOIN stores s ON ib.store_id = s.id
       WHERE ib.status = 'ACTIVE'
         AND ib.available_stock > 0
         AND p.is_prohibited = FALSE
-        AND s.is_verified = TRUE
-        AND ST_DWithin(s.location, ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography, $3)
     `;
 
     const queryParams: (number | string)[] = [lng, lat, radius];

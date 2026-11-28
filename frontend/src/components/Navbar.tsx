@@ -1,50 +1,39 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { 
-  PlusSquare, 
-  MapPin, 
-  ShoppingBag, 
-  LogOut,
+import {
+  ShoppingBag,
   LogIn,
-  QrCode,
+  LogOut,
+  PlusSquare,
   Store,
-  ShieldCheck
+  QrCode,
+  ShieldCheck,
 } from 'lucide-react';
-import { api, getStoredToken, getStoredUser, UserProfile } from '../lib/api';
+import { api, getStoredUser, UserProfile } from '../lib/api';
 
 interface NavbarProps {
   radius?: number;
-  onRadiusChange?: (r: number) => void;
+  onRadiusChange?: (newRadius: number) => void;
   userCoords?: { lat: number; lng: number };
   onOpenHolds?: () => void;
   holdsCount?: number;
 }
 
-export default function Navbar({ onOpenHolds, holdsCount = 0 }: NavbarProps) {
+export default function Navbar({
+  onOpenHolds,
+  holdsCount = 0,
+}: NavbarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [user, setUser] = useState<UserProfile | null>(null);
 
   useEffect(() => {
     const syncAuth = () => {
-      const cached = getStoredUser();
-      if (cached) {
-        setUser(cached);
-        return;
-      }
-      const token = getStoredToken();
-      if (token) {
-        api.getProfile()
-          .then(setUser)
-          .catch(() => setUser(null));
-      } else {
-        setUser(null);
-      }
+      setUser(getStoredUser());
     };
-
     syncAuth();
     window.addEventListener('medrescue-auth-change', syncAuth);
     return () => window.removeEventListener('medrescue-auth-change', syncAuth);
@@ -61,42 +50,42 @@ export default function Navbar({ onOpenHolds, holdsCount = 0 }: NavbarProps) {
   const isCustomerOrGuest = !user || user.role === 'CUSTOMER';
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-white border-b-2 border-gray-200 shadow-xs">
+    <header className="sticky top-0 z-40 w-full bg-white/95 backdrop-blur-md border-b border-[#E1E7E3]">
       {/* Main Header Row */}
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-2 sm:gap-3">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-3">
         {/* Brand Logo & Desktop Role-Based Navigation */}
         <div className="flex items-center gap-3 lg:gap-6 min-w-0">
-          <Link href="/" className="flex items-center gap-2.5 sm:gap-3 shrink-0">
-            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-emerald-800 flex items-center justify-center text-white shadow-xs shrink-0">
-              <PlusSquare className="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.5]" />
+          <Link href="/" className="flex items-center gap-2 sm:gap-2.5 shrink-0 group">
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#0B5D3B] group-hover:bg-[#08482D] flex items-center justify-center text-white shadow-xs transition-colors shrink-0">
+              <PlusSquare className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.25]" />
             </div>
             <div>
-              <span className="font-extrabold text-lg sm:text-2xl tracking-tight text-[#12263F] block leading-none">
+              <span className="font-extrabold text-base sm:text-xl tracking-tight text-[#0F2438] block leading-none">
                 MedRescue
               </span>
-              <span className="hidden sm:block text-[11px] text-emerald-800 font-bold tracking-wide mt-1">
+              <span className="hidden sm:block text-[11px] text-[#5A6B7C] font-medium mt-0.5">
                 {isRegulator
                   ? 'MoH Regulatory Oversight'
                   : isStaff
-                  ? 'Pharmacy Operations Portal'
-                  : 'Clearance Medicines Near You'}
+                  ? 'Pharmacy Operations'
+                  : 'Verified Clearance Medicines'}
               </span>
             </div>
           </Link>
 
-          {/* Desktop Role-Based Navigation Links (Only shown to Staff or Regulator roles) */}
+          {/* Desktop Role-Based Navigation */}
           {(isStaff || isRegulator) && (
             <nav
               aria-label="Role navigation"
-              className="hidden md:flex items-center gap-1.5 bg-[#F4F5F2] p-1 rounded-xl border border-gray-200"
+              className="hidden md:flex items-center gap-1 bg-[#F2F5F2] p-1 rounded-xl border border-[#E1E7E3]"
             >
               {isRegulator && (
                 <Link
                   href="/regulator"
-                  className={`px-3.5 py-2 rounded-lg text-xs font-extrabold transition-all flex items-center gap-1.5 min-h-[38px] ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 min-h-[36px] ${
                     pathname === '/regulator'
-                      ? 'bg-emerald-800 text-white shadow-xs'
-                      : 'text-[#12263F] hover:bg-white'
+                      ? 'bg-[#0B5D3B] text-white shadow-xs'
+                      : 'text-[#3B4D61] hover:text-[#0F2438] hover:bg-white'
                   }`}
                 >
                   <ShieldCheck className="w-3.5 h-3.5" />
@@ -108,10 +97,10 @@ export default function Navbar({ onOpenHolds, holdsCount = 0 }: NavbarProps) {
                 <>
                   <Link
                     href="/merchant"
-                    className={`px-3.5 py-2 rounded-lg text-xs font-extrabold transition-all flex items-center gap-1.5 min-h-[38px] ${
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 min-h-[36px] ${
                       pathname === '/merchant'
-                        ? 'bg-emerald-800 text-white shadow-xs'
-                        : 'text-[#12263F] hover:bg-white'
+                        ? 'bg-[#0B5D3B] text-white shadow-xs'
+                        : 'text-[#3B4D61] hover:text-[#0F2438] hover:bg-white'
                     }`}
                   >
                     <Store className="w-3.5 h-3.5" />
@@ -119,10 +108,10 @@ export default function Navbar({ onOpenHolds, holdsCount = 0 }: NavbarProps) {
                   </Link>
                   <Link
                     href="/counter"
-                    className={`px-3.5 py-2 rounded-lg text-xs font-extrabold transition-all flex items-center gap-1.5 min-h-[38px] ${
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 min-h-[36px] ${
                       pathname === '/counter'
-                        ? 'bg-emerald-800 text-white shadow-xs'
-                        : 'text-[#12263F] hover:bg-white'
+                        ? 'bg-[#0B5D3B] text-white shadow-xs'
+                        : 'text-[#3B4D61] hover:text-[#0F2438] hover:bg-white'
                     }`}
                   >
                     <QrCode className="w-3.5 h-3.5" />
@@ -133,10 +122,10 @@ export default function Navbar({ onOpenHolds, holdsCount = 0 }: NavbarProps) {
 
               <Link
                 href="/"
-                className={`px-3.5 py-2 rounded-lg text-xs font-extrabold transition-all flex items-center gap-1.5 min-h-[38px] ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 min-h-[36px] ${
                   pathname === '/'
-                    ? 'bg-emerald-800 text-white shadow-xs'
-                    : 'text-[#12263F] hover:bg-white'
+                    ? 'bg-[#0B5D3B] text-white shadow-xs'
+                    : 'text-[#3B4D61] hover:text-[#0F2438] hover:bg-white'
                 }`}
               >
                 <ShoppingBag className="w-3.5 h-3.5" />
@@ -146,80 +135,82 @@ export default function Navbar({ onOpenHolds, holdsCount = 0 }: NavbarProps) {
           )}
         </div>
 
-        {/* Right Controls: My Holds (Customer), Manual Sign In / Sign Out */}
-        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-          {/* Customer "My Holds" Button */}
+        {/* Right Controls */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           {isCustomerOrGuest && onOpenHolds && (
             <button
+              type="button"
               onClick={onOpenHolds}
-              className="flex items-center gap-1.5 sm:gap-2 bg-emerald-800 hover:bg-emerald-900 text-white font-bold rounded-xl px-3 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm transition-all shadow-xs min-h-[44px]"
+              className="flex items-center gap-1.5 sm:gap-2 bg-[#0B5D3B] hover:bg-[#08482D] active:scale-[0.98] text-white font-semibold rounded-xl px-2.5 sm:px-4 py-2 text-xs sm:text-sm transition-all shadow-xs min-h-[44px]"
               title="View your reserved medicines and QR pickup pass"
             >
-              <ShoppingBag className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
-              <span>Holds</span>
+              <ShoppingBag className="w-4 h-4 shrink-0" />
+              <span>
+                <span className="hidden sm:inline">My </span>Holds
+              </span>
               {holdsCount > 0 && (
-                <span className="px-1.5 py-0.5 rounded-full text-[11px] font-black bg-white text-emerald-900 leading-none">
+                <span className="px-1.5 py-0.5 rounded-full text-[11px] font-bold font-mono tabular-nums bg-white text-[#0B5D3B] leading-none">
                   {holdsCount}
                 </span>
               )}
             </button>
           )}
 
-          {/* Manual Sign In / Sign Out Control */}
           {user ? (
-            <div className="flex items-center gap-1.5 sm:gap-2">
-              <div className="flex items-center gap-2 bg-[#F9FAF7] border border-gray-300 rounded-xl px-2.5 py-1.5 min-h-[44px]">
-                <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-900 flex items-center justify-center font-black text-xs shrink-0">
+            <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 bg-[#F6F8F6] border border-[#E1E7E3] rounded-xl px-2.5 py-1.5 min-h-[44px]">
+                <div className="w-7 h-7 rounded-full bg-[#ECF7F1] border border-[#BDE2CE] text-[#0B5D3B] flex items-center justify-center font-bold text-xs shrink-0">
                   {user.email[0].toUpperCase()}
                 </div>
                 <div className="hidden sm:block text-left">
-                  <span className="block text-xs font-extrabold leading-tight text-[#12263F] max-w-[120px] truncate">
+                  <span className="block text-xs font-bold leading-tight text-[#0F2438] max-w-[120px] truncate">
                     {user.displayName || user.email.split('@')[0]}
                   </span>
-                  <span className="block text-[10px] font-bold text-emerald-800 leading-none mt-0.5">
+                  <span className="block text-[11px] font-medium text-[#5A6B7C] leading-none mt-0.5">
                     {isRegulator
-                      ? 'Platform Regulator'
+                      ? 'MoH Regulator'
                       : isStaff
                       ? 'Pharmacy Staff'
-                      : `Customer • ${user.reliabilityScore ?? 100}/100`}
+                      : `Reliability ${user.reliabilityScore ?? 100}/100`}
                   </span>
                 </div>
               </div>
 
               <button
+                type="button"
                 onClick={handleLogout}
-                className="flex items-center gap-1.5 bg-white hover:bg-red-50 border-2 border-gray-300 hover:border-red-300 text-[#12263F] hover:text-red-700 rounded-xl px-2.5 sm:px-3.5 py-2 text-xs font-extrabold transition-colors min-h-[44px]"
+                className="flex items-center gap-1.5 bg-white hover:bg-red-50 border border-[#CBD5CE] hover:border-red-300 text-[#3B4D61] hover:text-red-700 rounded-xl px-3 py-2 text-xs font-semibold transition-colors min-h-[44px]"
                 title="Sign out of current account"
               >
                 <LogOut className="w-4 h-4 shrink-0" />
-                <span>Sign Out</span>
+                <span className="hidden xs:inline sm:inline">Sign Out</span>
               </button>
             </div>
           ) : (
             <Link
               href="/login"
-              className="flex items-center gap-1.5 bg-white hover:bg-gray-100 border-2 border-gray-300 rounded-xl px-3 sm:px-4 py-2 text-xs sm:text-sm font-extrabold text-[#12263F] transition-colors min-h-[44px]"
+              className="flex items-center gap-1.5 bg-white hover:bg-[#F2F5F2] border border-[#CBD5CE] rounded-xl px-2.5 sm:px-3.5 py-2 text-xs sm:text-sm font-semibold text-[#0F2438] transition-colors min-h-[44px]"
             >
-              <LogIn className="w-4 h-4 text-emerald-800 shrink-0" />
+              <LogIn className="w-4 h-4 text-[#0B5D3B] shrink-0" />
               <span>Sign In</span>
             </Link>
           )}
         </div>
       </div>
 
-      {/* Mobile Role Navigation Bar (Visible on < md for Staff and Regulator roles) */}
+      {/* Mobile Role Navigation Bar */}
       {(isStaff || isRegulator) && (
         <nav
           aria-label="Mobile role navigation"
-          className="md:hidden flex items-center gap-1.5 px-3 py-2 bg-[#F4F5F2] border-t border-gray-200 overflow-x-auto scrollbar-none"
+          className="md:hidden flex items-center gap-1.5 px-3 py-2 bg-[#F6F8F6] border-t border-[#E1E7E3] overflow-x-auto scrollbar-none scroll-fade-x"
         >
           {isRegulator && (
             <Link
               href="/regulator"
-              className={`flex-1 min-w-[110px] px-3 py-2 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center gap-1.5 min-h-[42px] whitespace-nowrap ${
+              className={`flex-1 min-w-[110px] px-3 py-2 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 min-h-[42px] whitespace-nowrap ${
                 pathname === '/regulator'
-                  ? 'bg-emerald-800 text-white shadow-xs'
-                  : 'bg-white text-[#12263F] border border-gray-300'
+                  ? 'bg-[#0B5D3B] text-white shadow-xs'
+                  : 'bg-white text-[#3B4D61] border border-[#E1E7E3]'
               }`}
             >
               <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
@@ -231,10 +222,10 @@ export default function Navbar({ onOpenHolds, holdsCount = 0 }: NavbarProps) {
             <>
               <Link
                 href="/merchant"
-                className={`flex-1 min-w-[110px] px-3 py-2 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center gap-1.5 min-h-[42px] whitespace-nowrap ${
+                className={`flex-1 min-w-[110px] px-3 py-2 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 min-h-[42px] whitespace-nowrap ${
                   pathname === '/merchant'
-                    ? 'bg-emerald-800 text-white shadow-xs'
-                    : 'bg-white text-[#12263F] border border-gray-300'
+                    ? 'bg-[#0B5D3B] text-white shadow-xs'
+                    : 'bg-white text-[#3B4D61] border border-[#E1E7E3]'
                 }`}
               >
                 <Store className="w-3.5 h-3.5 shrink-0" />
@@ -243,10 +234,10 @@ export default function Navbar({ onOpenHolds, holdsCount = 0 }: NavbarProps) {
 
               <Link
                 href="/counter"
-                className={`flex-1 min-w-[110px] px-3 py-2 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center gap-1.5 min-h-[42px] whitespace-nowrap ${
+                className={`flex-1 min-w-[110px] px-3 py-2 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 min-h-[42px] whitespace-nowrap ${
                   pathname === '/counter'
-                    ? 'bg-emerald-800 text-white shadow-xs'
-                    : 'bg-white text-[#12263F] border border-gray-300'
+                    ? 'bg-[#0B5D3B] text-white shadow-xs'
+                    : 'bg-white text-[#3B4D61] border border-[#E1E7E3]'
                 }`}
               >
                 <QrCode className="w-3.5 h-3.5 shrink-0" />
@@ -257,14 +248,14 @@ export default function Navbar({ onOpenHolds, holdsCount = 0 }: NavbarProps) {
 
           <Link
             href="/"
-            className={`flex-1 min-w-[100px] px-3 py-2 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center gap-1.5 min-h-[42px] whitespace-nowrap ${
+            className={`flex-1 min-w-[100px] px-3 py-2 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 min-h-[42px] whitespace-nowrap ${
               pathname === '/'
-                ? 'bg-emerald-800 text-white shadow-xs'
-                : 'bg-white text-[#12263F] border border-gray-300'
+                ? 'bg-[#0B5D3B] text-white shadow-xs'
+                : 'bg-white text-[#3B4D61] border border-[#E1E7E3]'
             }`}
           >
             <ShoppingBag className="w-3.5 h-3.5 shrink-0" />
-            <span>Deals</span>
+            <span>Catalog</span>
           </Link>
         </nav>
       )}

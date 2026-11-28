@@ -1,30 +1,28 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import {
   X,
   MapPin,
-  Clock,
   ShieldCheck,
-  Award,
-  Package,
   Store,
   CheckCircle2,
   ArrowRight,
-  Sparkles,
   FileText,
-  Navigation
+  Navigation,
+  Loader2,
 } from 'lucide-react';
 import { ListingDealItem, getMedicineImage, getDefaultBrandName } from '../lib/api';
+import { useDialogLightDismiss } from '../lib/dialog-utils';
 
-// Lazy-load Leaflet map only when customer clicks a medicine card
+// Lazy-load Leaflet map only when customer opens medicine details
 const LazyPharmacyMap = dynamic(() => import('./DiscoveryMap'), {
   ssr: false,
   loading: () => (
-    <div className="w-full h-[300px] sm:h-[360px] rounded-2xl bg-[#F4F5F2] border-2 border-gray-200 flex flex-col items-center justify-center gap-2 text-xs font-bold text-gray-500 animate-pulse">
-      <MapPin className="w-6 h-6 text-emerald-800 animate-bounce" />
-      <span>Loading interactive pharmacy map...</span>
+    <div className="w-full h-[280px] sm:h-[340px] rounded-2xl bg-[#EEF2EE] border border-[#E1E7E3] flex flex-col items-center justify-center gap-2 text-xs font-semibold text-[#5A6B7C] animate-pulse">
+      <MapPin className="w-5 h-5 text-[#0B5D3B]" />
+      <span>Loading pharmacy map...</span>
     </div>
   ),
 });
@@ -47,11 +45,11 @@ function getDetailedClinicalDescription(item: ListingDealItem): {
   if (lower.includes('paracetamol') || lower.includes('acetaminophen')) {
     return {
       indication:
-        'Effective analgesic and antipyretic used for rapid relief of mild-to-moderate pain (headache, dental pain, muscle aches) and fever reduction.',
+        'Analgesic and antipyretic used for rapid relief of mild-to-moderate pain (headache, dental pain, muscle aches) and fever reduction.',
       usageNote:
         'Oral solid tablets/caplets. Store below 30°C in original blister pack away from moisture.',
       safetyRule:
-        'CAT_A Oral Solid Dosage • Passes mandatory 30-day TSSG therapeutic safety cutoff (14d course + 16d safety buffer).',
+        'CAT_A Oral Solid Dosage · Passes mandatory 30-day TSSG therapeutic safety cutoff (14d course + 16d buffer).',
     };
   }
   if (lower.includes('amoxicillin')) {
@@ -59,9 +57,9 @@ function getDetailedClinicalDescription(item: ListingDealItem): {
       indication:
         'Broad-spectrum penicillin antibiotic indicated for bacterial respiratory, ear, nose, throat, and skin infections.',
       usageNote:
-        'Complete the full prescribed antibiotic course. Pharmacist verifies prescription / suitability at counter pickup.',
+        'Complete the full prescribed antibiotic course. Pharmacist verifies prescription or suitability at counter pickup.',
       safetyRule:
-        'CAT_A Oral Antibiotic • Passes mandatory 30-day TSSG therapeutic safety cutoff (14d course + 16d safety buffer).',
+        'CAT_A Oral Antibiotic · Passes mandatory 30-day TSSG therapeutic safety cutoff (14d course + 16d buffer).',
     };
   }
   if (lower.includes('ciprofloxacin') || lower.includes('ofloxacin') || lower.includes('eye')) {
@@ -69,9 +67,9 @@ function getDetailedClinicalDescription(item: ListingDealItem): {
       indication:
         'Sterile fluoroquinolone antibacterial ophthalmic/otic solution for bacterial conjunctivitis and external ear infections.',
       usageNote:
-        'Factory-sealed sterile dropper bottle. Avoid touching dropper tip to any surface after opening.',
+        'Factory-sealed sterile dropper bottle. Avoid touching the dropper tip to any surface after opening.',
       safetyRule:
-        'CAT_B Ophthalmic/Otic Sterile • Passes strict 60-day TSSG sterility cutoff (28d course + 32d contamination buffer).',
+        'CAT_B Ophthalmic/Otic Sterile · Passes strict 60-day TSSG sterility cutoff (28d course + 32d buffer).',
     };
   }
   if (lower.includes('hydrocortisone') || lower.includes('cream')) {
@@ -79,9 +77,9 @@ function getDetailedClinicalDescription(item: ListingDealItem): {
       indication:
         'Topical corticosteroid anti-inflammatory cream for soothing eczema, dermatitis, insect bites, and allergic skin rashes.',
       usageNote:
-        'Apply a thin layer to affected skin area 1–2 times daily. For external dermatological use only.',
+        'Apply a thin layer to affected skin 1–2 times daily. For external dermatological use only.',
       safetyRule:
-        'CAT_C Topical Dermatology • Passes mandatory 14-day TSSG safety cutoff (7d course + 7d buffer).',
+        'CAT_C Topical Dermatology · Passes mandatory 14-day TSSG safety cutoff (7d course + 7d buffer).',
     };
   }
   if (lower.includes('omeprazole')) {
@@ -91,7 +89,7 @@ function getDetailedClinicalDescription(item: ListingDealItem): {
       usageNote:
         'Swallow delayed-release capsules whole before a meal. Do not crush or chew enteric granules.',
       safetyRule:
-        'CAT_A Gastro-Resistant Oral • Passes mandatory 30-day TSSG safety cutoff (14d course + 16d buffer).',
+        'CAT_A Gastro-Resistant Oral · Passes mandatory 30-day TSSG safety cutoff (14d course + 16d buffer).',
     };
   }
   if (lower.includes('povidone') || lower.includes('iodine')) {
@@ -101,7 +99,7 @@ function getDetailedClinicalDescription(item: ListingDealItem): {
       usageNote:
         'For external wound cleansing. Keep bottle tightly closed away from direct sunlight.',
       safetyRule:
-        'CAT_D First-Aid Antiseptic • Passes mandatory 7-day TSSG safety cutoff (3d course + 4d buffer).',
+        'CAT_D First-Aid Antiseptic · Passes mandatory 7-day TSSG safety cutoff (3d course + 4d buffer).',
     };
   }
   return {
@@ -110,7 +108,7 @@ function getDetailedClinicalDescription(item: ListingDealItem): {
     usageNote:
       'Preservative-free sterile flush. Inspect seal integrity at the pharmacy counter before paying.',
     safetyRule:
-      'CAT_D Single-Use First Aid • Passes mandatory 7-day TSSG safety cutoff (3d course + 4d buffer).',
+      'CAT_D Single-Use First Aid · Passes mandatory 7-day TSSG safety cutoff (3d course + 4d buffer).',
   };
 }
 
@@ -123,12 +121,16 @@ export default function MedicineDetailModal({
   isReserving = false,
 }: MedicineDetailModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const [mobileTab, setMobileTab] = useState<'details' | 'map'>('details');
+
+  useDialogLightDismiss(dialogRef, onClose);
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
 
     if (isOpen && deal) {
+      setMobileTab('details');
       if (!dialog.open) {
         dialog.showModal();
       }
@@ -149,8 +151,8 @@ export default function MedicineDetailModal({
   const distanceFormatted =
     typeof deal.distanceMeters === 'number' && !isNaN(deal.distanceMeters)
       ? deal.distanceMeters < 1000
-        ? `${Math.round(deal.distanceMeters)}m from you`
-        : `${(deal.distanceMeters / 1000).toFixed(1)} km from you`
+        ? `${Math.round(deal.distanceMeters)} m away`
+        : `${(deal.distanceMeters / 1000).toFixed(1)} km away`
       : 'Nearby';
 
   const clinical = getDetailedClinicalDescription(deal);
@@ -159,144 +161,178 @@ export default function MedicineDetailModal({
   return (
     <dialog
       ref={dialogRef}
+      {...({ closedby: 'any' } as any)}
       onClose={onClose}
       onCancel={onClose}
-      onClick={(e) => {
-        if (e.target === dialogRef.current) {
-          onClose();
-        }
-      }}
       aria-labelledby="medicine-detail-title"
-      className="m-auto w-[95vw] max-w-4xl max-h-[92dvh] rounded-3xl bg-white border-2 border-gray-300 shadow-2xl p-0 text-[#12263F] backdrop:bg-gray-900/60 backdrop:backdrop-blur-xs open:flex open:flex-col overflow-hidden"
+      className="m-auto w-[95vw] max-w-4xl max-h-[92dvh] rounded-2xl sm:rounded-3xl bg-white border border-[#E1E7E3] shadow-2xl p-0 text-[#0F2438] open:flex open:flex-col overflow-hidden outline-none"
     >
-      {/* Sticky Header */}
-      <div className="px-4 sm:px-6 py-4 border-b-2 border-gray-200 flex items-center justify-between bg-[#F9FAF7] shrink-0">
+      {/* Header Bar */}
+      <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-[#E1E7E3] flex items-center justify-between gap-3 bg-white shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
-          <span className="px-2.5 py-1 rounded-lg bg-emerald-800 text-white text-xs font-black shrink-0">
+          <span className="px-2.5 py-1 rounded-lg bg-[#ECF7F1] text-[#0B5D3B] border border-[#BDE2CE] text-xs font-bold shrink-0">
             Save {discountPct}%
           </span>
-          <h2 id="medicine-detail-title" className="text-base sm:text-lg font-black text-[#12263F] truncate">
-            Medicine Details &amp; Pharmacy Location
+          <h2 id="medicine-detail-title" className="text-sm sm:text-base font-bold text-[#0F2438] truncate">
+            {deal.productName}
           </h2>
         </div>
         <button
+          type="button"
           onClick={onClose}
           aria-label="Close medicine details"
-          className="p-2 rounded-xl text-gray-500 hover:text-gray-900 hover:bg-gray-200 transition-colors min-w-[42px] min-h-[42px] flex items-center justify-center shrink-0"
+          className="p-2 rounded-xl text-[#5A6B7C] hover:text-[#0F2438] hover:bg-[#F2F5F2] transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center shrink-0"
         >
-          <X className="w-6 h-6" />
+          <X className="w-5 h-5" />
         </button>
       </div>
 
-      {/* Scrollable Body: 2-Column on Desktop (Left Full Description | Right Pharmacy Map) */}
+      {/* Mobile Tab Switcher (Overview vs Pharmacy Map — immediate map access on phones) */}
+      <div role="tablist" className="lg:hidden flex border-b border-[#E1E7E3] bg-[#F6F8F6] px-4 shrink-0">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobileTab === 'details'}
+          onClick={() => setMobileTab('details')}
+          className={`flex-1 py-2.5 text-xs font-semibold border-b-2 transition-colors min-h-[44px] flex items-center justify-center gap-1.5 ${
+            mobileTab === 'details'
+              ? 'border-[#0B5D3B] text-[#0B5D3B]'
+              : 'border-transparent text-[#5A6B7C]'
+          }`}
+        >
+          <FileText className="w-3.5 h-3.5" />
+          <span>Clinical Details</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobileTab === 'map'}
+          onClick={() => setMobileTab('map')}
+          className={`flex-1 py-2.5 text-xs font-semibold border-b-2 transition-colors min-h-[44px] flex items-center justify-center gap-1.5 ${
+            mobileTab === 'map'
+              ? 'border-[#0B5D3B] text-[#0B5D3B]'
+              : 'border-transparent text-[#5A6B7C]'
+          }`}
+        >
+          <MapPin className="w-3.5 h-3.5" />
+          <span>Pharmacy Map ({distanceFormatted})</span>
+        </button>
+      </div>
+
+      {/* Scrollable Body: Flat Tonal Sections (Zero Nested Heavy Boxes) */}
       <div className="p-4 sm:p-6 overflow-y-auto flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* LEFT COLUMN: Full Medicine Description, Brand, Specs & TSSG Verification */}
-        <div className="lg:col-span-6 space-y-4">
-          {/* Packaging Photo + Brand & Title */}
-          <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 p-4 rounded-2xl bg-[#F9FAF7] border-2 border-gray-200">
-            <div className="w-36 h-32 rounded-2xl border-2 border-gray-200 bg-white p-2 flex items-center justify-center shrink-0 overflow-hidden">
+        {/* LEFT COLUMN: Product Identity, Clinical Notes & Shelf-Life Safety */}
+        <div className={`lg:col-span-6 space-y-5 ${mobileTab === 'map' ? 'hidden lg:block' : 'block'}`}>
+          {/* Packaging Photo + Core Identity */}
+          <div className="flex items-start gap-4">
+            <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl bg-[#F6F8F6] border border-[#E9EEEB] p-2.5 flex items-center justify-center shrink-0 overflow-hidden">
               <img
                 src={medicineImg}
-                alt={`${brandName} - ${deal.productName}`}
+                alt={`${brandName} ${deal.productName}`}
                 className={`w-full h-full rounded-xl ${isCustomPhoto ? 'object-cover' : 'object-contain'}`}
               />
             </div>
 
-            <div className="min-w-0 flex-1 text-center sm:text-left">
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-950 border border-emerald-300 mb-1.5">
-                <Award className="w-3.5 h-3.5 text-emerald-800" />
-                <span>Brand: {brandName}</span>
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-semibold uppercase tracking-wide text-[#0B5D3B]">
+                {brandName}
               </div>
-              <h3 className="font-black text-lg sm:text-xl text-[#12263F] leading-snug">
+              <h3 className="font-extrabold text-lg sm:text-xl text-[#0F2438] leading-snug mt-0.5">
                 {deal.productName}
               </h3>
-              <p className="text-xs font-bold text-gray-600 mt-1">
-                Active Ingredient: <span className="text-[#12263F]">{deal.activeIngredient}</span>
+              <p className="text-xs sm:text-sm text-[#5A6B7C] mt-1">
+                Active ingredient: <span className="font-semibold text-[#0F2438]">{deal.activeIngredient}</span>
               </p>
-              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mt-2 text-xs font-bold">
-                <span className="px-2.5 py-0.5 rounded-md bg-white border border-gray-300 text-[#12263F]">
+              <div className="flex flex-wrap items-center gap-2 mt-2.5 text-xs">
+                <span className="px-2.5 py-1 rounded-lg bg-[#F2F5F2] text-[#3B4D61] font-medium">
                   {deal.dosageForm}
                 </span>
-                <span className="px-2.5 py-0.5 rounded-md bg-white border border-gray-300 font-mono text-gray-700">
-                  Lot: {deal.batchLot || `LOT-2026-${deal.batchId.slice(0, 4).toUpperCase()}`}
+                <span className="px-2.5 py-1 rounded-lg bg-[#F2F5F2] font-mono text-[#3B4D61]">
+                  Lot {deal.batchLot || `LOT-2026-${deal.batchId.slice(0, 4).toUpperCase()}`}
                 </span>
               </div>
             </div>
           </div>
 
-          {/* Full Clinical Description & Usage Guidance */}
-          <div className="p-4 rounded-2xl bg-white border-2 border-gray-200 space-y-2.5">
-            <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-emerald-800">
-              <FileText className="w-4 h-4" />
-              <span>Full Medicine Description &amp; Clinical Purpose</span>
-            </div>
-            <p className="text-xs sm:text-sm font-semibold text-[#12263F] leading-relaxed">
+          {/* Clinical Purpose & Dispensing Note */}
+          <div className="pt-4 border-t border-[#EDF1EE] space-y-2.5">
+            <h4 className="text-sm font-bold text-[#0F2438] flex items-center gap-2">
+              <FileText className="w-4 h-4 text-[#0B5D3B]" />
+              <span>Clinical Purpose &amp; Usage</span>
+            </h4>
+            <p className="text-xs sm:text-sm text-[#3B4D61] leading-relaxed">
               {clinical.indication}
             </p>
-            <p className="text-xs text-gray-600 font-medium leading-relaxed pt-1 border-t border-gray-100">
-              <strong>Storage &amp; Dispensing Note:</strong> {clinical.usageNote}
+            <p className="text-xs text-[#5A6B7C] leading-relaxed">
+              <strong className="text-[#0F2438]">Storage &amp; Dispensing:</strong> {clinical.usageNote}
             </p>
           </div>
 
-          {/* Shelf-Life, TSSG Safety Gatekeeper & Stock Specifications */}
-          <div className="p-4 rounded-2xl bg-emerald-50/70 border-2 border-emerald-200 space-y-2.5 text-xs">
-            <div className="flex items-center justify-between">
-              <span className="font-black text-emerald-950 uppercase tracking-wide flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-emerald-800" />
-                <span>TSSG Shelf-Life Safety Verification</span>
-              </span>
-              <span className="px-2 py-0.5 rounded-full bg-emerald-800 text-white font-extrabold text-[11px]">
-                ✓ Approved
+          {/* Shelf-Life Safety Verification — Clean Tonal Strip */}
+          <div className="p-4 rounded-2xl bg-[#ECF7F1]/70 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h4 className="text-xs sm:text-sm font-bold text-[#08482D] flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-[#0B5D3B] shrink-0" />
+                <span>TSSG Shelf-Life Safety Verified</span>
+              </h4>
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0B5D3B]">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>Approved</span>
               </span>
             </div>
 
-            <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-white border border-emerald-200">
+            <div className="grid grid-cols-3 gap-3 pt-2.5 border-t border-[#BDE2CE]/70 text-xs">
               <div>
-                <span className="text-gray-500 font-bold block">Expiry Date:</span>
-                <span className="font-mono font-black text-[#12263F]">{deal.expiryDate}</span>
+                <span className="text-[#3B4D61] block">Expiry Date</span>
+                <span className="font-mono tabular-nums font-bold text-[#0F2438] mt-0.5 block">
+                  {deal.expiryDate}
+                </span>
               </div>
               <div>
-                <span className="text-gray-500 font-bold block">Remaining:</span>
-                <span className="font-mono font-black text-emerald-800">{deal.daysToExpiry} days left</span>
+                <span className="text-[#3B4D61] block">Safe Window</span>
+                <span className="font-mono tabular-nums font-bold text-[#0B5D3B] mt-0.5 block">
+                  {deal.daysToExpiry} days
+                </span>
               </div>
               <div>
-                <span className="text-gray-500 font-bold block">In Stock:</span>
-                <span className="font-mono font-black text-[#12263F]">{deal.availableStock} packs</span>
+                <span className="text-[#3B4D61] block">In Stock</span>
+                <span className="font-mono tabular-nums font-bold text-[#0F2438] mt-0.5 block">
+                  {deal.availableStock} packs
+                </span>
               </div>
             </div>
 
-            <p className="text-[11px] font-semibold text-emerald-950 leading-relaxed">
+            <p className="text-[11px] font-medium text-[#08482D] leading-relaxed">
               {clinical.safetyRule}
             </p>
           </div>
         </div>
 
-        {/* RIGHT COLUMN: Pharmacy Location Details & Interactive Map (Lazy-Loaded) */}
-        <div className="lg:col-span-6 space-y-4">
-          {/* Pharmacy Info Card */}
-          <div className="p-4 rounded-2xl bg-[#F9FAF7] border-2 border-gray-200 space-y-2.5">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <div className="text-[11px] font-black uppercase tracking-wider text-emerald-800 flex items-center gap-1">
-                  <Store className="w-3.5 h-3.5" />
-                  <span>Dispensing Pharmacy Location</span>
+        {/* RIGHT COLUMN: Pharmacy Details & Interactive Map */}
+        <div className={`lg:col-span-6 space-y-4 ${mobileTab === 'details' ? 'hidden lg:block' : 'block'}`}>
+          <div className="p-4 rounded-2xl bg-[#F6F8F6] space-y-2.5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#0B5D3B]">
+                  <Store className="w-3.5 h-3.5 shrink-0" />
+                  <span>Dispensing Pharmacy</span>
                 </div>
-                <h4 className="font-black text-base text-[#12263F] mt-0.5">{deal.store.name}</h4>
-                <p className="text-xs font-semibold text-gray-600 mt-0.5">{deal.store.address}</p>
+                <h4 className="font-bold text-base text-[#0F2438] mt-0.5">{deal.store.name}</h4>
+                <p className="text-xs text-[#5A6B7C] mt-0.5">{deal.store.address}</p>
               </div>
-              <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 text-xs font-extrabold shrink-0">
+              <span className="px-2.5 py-1 rounded-lg bg-white border border-[#E1E7E3] text-[#0B5D3B] text-xs font-semibold font-mono tabular-nums shrink-0">
                 {distanceFormatted}
               </span>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-200 text-xs">
-              <div className="flex items-center gap-3">
-                <span className="font-bold text-emerald-900 flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-800" />
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[#E1E7E3] text-xs">
+              <div className="flex items-center gap-3 text-[#3B4D61]">
+                <span className="font-semibold text-[#0B5D3B] inline-flex items-center gap-1">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
                   <span>MoH Verified</span>
                 </span>
-                <span className="font-mono font-bold text-gray-700">
-                  Reliability: {Math.round((deal.store.fulfillmentReliability || 0.95) * 100)}%
+                <span className="font-mono tabular-nums font-medium">
+                  {Math.round((deal.store.fulfillmentReliability || 0.95) * 100)}% fulfillment
                 </span>
               </div>
 
@@ -304,16 +340,15 @@ export default function MedicineDetailModal({
                 href={googleMapsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-xs font-extrabold text-emerald-800 hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#0B5D3B] hover:underline"
               >
                 <Navigation className="w-3.5 h-3.5" />
-                <span>Get Directions ↗</span>
+                <span>Directions</span>
               </a>
             </div>
           </div>
 
-          {/* Interactive Leaflet Map Pinpointing the Pharmacy */}
-          <div className="h-[300px] sm:h-[340px] w-full">
+          <div className="h-[290px] sm:h-[340px] w-full">
             <LazyPharmacyMap
               deals={[deal]}
               userCoords={userCoords}
@@ -326,22 +361,22 @@ export default function MedicineDetailModal({
         </div>
       </div>
 
-      {/* Sticky Footer: Pricing Summary + Hold 1 Pack CTA */}
-      <div className="px-4 sm:px-6 py-4 border-t-2 border-gray-200 bg-[#F9FAF7] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
-        <div className="flex items-center justify-between sm:block">
-          <div className="flex items-baseline gap-2.5">
-            <span className="font-mono text-2xl sm:text-3xl font-black text-emerald-900">
+      {/* Sticky Footer: Clean Non-Cramped Price + CTA */}
+      <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-t border-[#E1E7E3] bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
+        <div className="flex flex-col gap-0.5">
+          <div className="flex items-baseline gap-2.5 flex-wrap">
+            <span className="font-mono tabular-nums text-2xl sm:text-3xl font-extrabold text-[#0F2438]">
               ${deal.currentDiscountPrice.toFixed(2)}
             </span>
-            <span className="font-mono text-sm text-gray-500 line-through">
+            <span className="font-mono tabular-nums text-sm text-[#5A6B7C] line-through">
               ${deal.baseRetailPrice.toFixed(2)}
             </span>
-            <span className="px-2 py-0.5 rounded-md text-xs font-black bg-emerald-100 text-emerald-900 border border-emerald-300">
+            <span className="px-2 py-0.5 rounded-md text-xs font-semibold bg-[#ECF7F1] text-[#0B5D3B]">
               Save ${savings.toFixed(2)}
             </span>
           </div>
-          <p className="text-xs font-semibold text-gray-600 mt-0.5">
-            Free 2-hour reservation • Pay cash at {deal.store.name}
+          <p className="text-xs text-[#5A6B7C]">
+            Free 2-hour reservation · Pay cash at {deal.store.name}
           </p>
         </div>
 
@@ -349,32 +384,37 @@ export default function MedicineDetailModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-3 rounded-xl bg-white hover:bg-gray-100 text-[#12263F] border-2 border-gray-300 text-xs sm:text-sm font-extrabold min-h-[48px]"
+            className="px-4 py-2.5 rounded-xl bg-[#F2F5F2] hover:bg-[#E5ECE7] text-[#0F2438] text-xs sm:text-sm font-semibold min-h-[46px] transition-colors"
           >
             Close
           </button>
           <button
             type="button"
             disabled={isReserving || isOutOfStock || isExpired}
-            onClick={() => {
-              onReserve(deal.batchId);
-            }}
-            className={`flex-1 sm:flex-initial px-6 py-3 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 min-h-[48px] transition-all shadow-sm ${
+            onClick={() => onReserve(deal.batchId)}
+            className={`flex-1 sm:flex-initial px-6 py-2.5 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 min-h-[46px] transition-all shadow-xs ${
               isOutOfStock || isExpired
-                ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
-                : 'bg-emerald-800 hover:bg-emerald-900 text-white'
+                ? 'bg-[#EEF2EE] text-[#5A6B7C] cursor-not-allowed'
+                : 'bg-[#0B5D3B] hover:bg-[#08482D] text-white active:scale-[0.98]'
             }`}
           >
-            <span>
-              {isReserving
-                ? 'Holding...'
-                : isExpired
-                ? 'Expired'
-                : isOutOfStock
-                ? 'Out of Stock'
-                : 'Hold 1 Pack for Pickup'}
-            </span>
-            <ArrowRight className="w-4 h-4" />
+            {isReserving ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>Holding...</span>
+              </>
+            ) : (
+              <>
+                <span>
+                  {isExpired
+                    ? 'Expired'
+                    : isOutOfStock
+                    ? 'Out of Stock'
+                    : 'Hold 1 Pack for Pickup'}
+                </span>
+                <ArrowRight className="w-4 h-4" />
+              </>
+            )}
           </button>
         </div>
       </div>

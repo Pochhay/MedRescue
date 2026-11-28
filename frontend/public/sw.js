@@ -1,32 +1,27 @@
 // MedRescue Service Worker - Offline Resilience & Background Sync API
-const CACHE_NAME = 'medrescue-v1';
+const CACHE_NAME = 'medrescue-v2';
 const STATIC_ASSETS = [
-  '/',
-  '/counter',
-  '/merchant',
   '/manifest.json',
   '/favicon.ico',
 ];
 
-// 1. Install Event: Cache Core App Shell
+// 1. Install Event: Cache Minimal Static Manifest Assets
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      console.log('[ServiceWorker] Pre-caching offline app shell');
       return cache.addAll(STATIC_ASSETS);
     })
   );
   self.skipWaiting();
 });
 
-// 2. Activate Event: Clean up outdated caches
+// 2. Activate Event: Clean up outdated caches immediately
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) => {
       return Promise.all(
         keys.map((key) => {
           if (key !== CACHE_NAME) {
-            console.log('[ServiceWorker] Removing old cache:', key);
             return caches.delete(key);
           }
         })
@@ -36,16 +31,20 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// 3. Fetch Event: Network-first for dynamic API, cache-first for static assets
+// 3. Fetch Event: Network-first for HTML & API, cache static images/icons safely
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
-  // Ignore non-GET requests or browser extension schemes
   if (event.request.method !== 'GET' || !url.protocol.startsWith('http')) {
     return;
   }
 
-  // API calls: Network-first with cache fallback
+  // Never intercept cross-origin requests or Next.js HMR/dev chunks
+  if (url.origin !== self.location.origin || url.pathname.startsWith('/_next/')) {
+    return;
+  }
+
+  // API calls: Network-first with offline JSON response
   if (url.pathname.startsWith('/api/')) {
     event.respondWith(
       fetch(event.request).catch(async () => {
@@ -64,11 +63,28 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // App Shell Navigation & Same-Origin Static Resources: Stale-While-Revalidate
-  if (url.origin !== self.location.origin) {
+  // Page Navigations: Network-first so fresh UI updates always appear immediately
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      fetch(event.request)
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
+            const responseClone = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put(event.request, responseClone);
+            });
+          }
+          return networkResponse;
+        })
+        .catch(async () => {
+          const cached = await caches.match(event.request);
+          return cached || new Response('Offline', { status: 503, statusText: 'Service Unavailable' });
+        })
+    );
     return;
   }
 
+  // Same-Origin Static Assets (/images/, icons): Stale-While-Revalidate
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
       const fetchPromise = fetch(event.request)
@@ -96,8 +112,6 @@ self.addEventListener('sync', (event) => {
 });
 
 async function syncPendingRedemptions() {
-  console.log('[ServiceWorker] Background Sync event triggered for offline redemptions');
-  // Broadcast message to open client windows to trigger sync replay via IndexedDB
   const allClients = await self.clients.matchAll({ includeUncontrolled: true });
   for (const client of allClients) {
     client.postMessage({ type: 'TRIGGER_OFFLINE_SYNC' });

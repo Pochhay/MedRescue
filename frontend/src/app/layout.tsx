@@ -23,13 +23,14 @@ export const metadata: Metadata = {
   },
 };
 
+import ServiceWorkerRegistration from "@/components/ServiceWorkerRegistration";
+import { ToastProvider } from "@/components/ToastProvider";
+
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#FFFFFF",
+  themeColor: "#F6F8F6",
 };
-
-import ServiceWorkerRegistration from "@/components/ServiceWorkerRegistration";
 
 export default function RootLayout({
   children,
@@ -41,9 +42,9 @@ export default function RootLayout({
       lang="en"
       className={`${plusJakartaSans.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-white text-gray-900 antialiased font-sans selection:bg-sky-100 selection:text-sky-900">
+      <body className="min-h-full flex flex-col bg-[#F6F8F6] text-[#0F2438] antialiased font-sans">
         <ServiceWorkerRegistration />
-        {children}
+        <ToastProvider>{children}</ToastProvider>
       </body>
     </html>
   );
