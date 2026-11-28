@@ -74,16 +74,20 @@ Desktop.ini
 *.njsproj
 *.sln
 
-# VS Code (keeps team configurations, ignores secrets like mcp.json)
-.vscode/*
-!.vscode/settings.json
-!.vscode/tasks.json
-!.vscode/extensions.json
+# VS Code
+.vscode/
 
 # AI Assistant & CLI tool caches
 .agent/
+.agents/
 .gemini/
 .claude/
 
-# Ensure workspace-level custom skills & plugins remain tracked
-!/.agents/
+# Local-only docs, specs, and AI context files (kept locally, excluded from GitHub)
+/docs/
+/AGENTS.md
+/DESIGN.md
+/PRODUCT.md
+/frontend/AGENTS.md
+/frontend/CLAUDE.md
+/frontend/README.md
