@@ -48,6 +48,9 @@ export interface ReservationData {
     inventoryBatchId: string;
     productName: string;
     storeName: string;
+    storeAddress?: string;
+    storeLatitude?: number;
+    storeLongitude?: number;
     reservedQuantity: 1;
     unitPriceAtHold: number;
     status: 'HELD' | 'FULFILLED' | 'EXPIRED_RELEASED' | 'CANCELLED_BY_USER' | 'VOIDED_BY_STORE';
@@ -975,21 +978,29 @@ export const api = {
       }
 
       const resData: ReservationData = res.data || res;
+      const matchedDeal =
+        lastFetchedDealsCache.find((d) => d.batchId === batchId) ||
+        getLocalDeals().find((d) => d.batchId === batchId);
+      if (resData.reservation) {
+        resData.reservation = {
+          ...resData.reservation,
+          storeAddress: resData.reservation.storeAddress || matchedDeal?.store?.address,
+          storeLatitude: resData.reservation.storeLatitude ?? matchedDeal?.store?.latitude,
+          storeLongitude: resData.reservation.storeLongitude ?? matchedDeal?.store?.longitude,
+        };
+      }
       // Record hold in customer's local list so it's immediately visible offline and in UI
       const holds = getLocalHolds();
       if (!holds.some((h) => h.id === resData.reservation.id)) {
-        const matchedDeal =
-          lastFetchedDealsCache.find((d) => d.batchId === batchId) ||
-          getLocalDeals().find((d) => d.batchId === batchId);
         const newHold: CustomerReservationItem = {
           id: resData.reservation.id,
           inventoryBatchId: resData.reservation.inventoryBatchId,
           productName: resData.reservation.productName,
           storeId: resData.qrToken?.payload?.sid || '',
           storeName: resData.reservation.storeName,
-          storeAddress: matchedDeal?.store?.address || '',
-          storeLatitude: matchedDeal?.store?.latitude,
-          storeLongitude: matchedDeal?.store?.longitude,
+          storeAddress: resData.reservation.storeAddress || '',
+          storeLatitude: resData.reservation.storeLatitude,
+          storeLongitude: resData.reservation.storeLongitude,
           reservedQuantity: 1,
           unitPriceAtHold: resData.reservation.unitPriceAtHold,
           baseRetailPrice: resData.reservation.unitPriceAtHold,
@@ -1072,6 +1083,9 @@ export const api = {
           inventoryBatchId: deal.batchId,
           productName: deal.productName,
           storeName: deal.store?.name || 'Community Pharmacy',
+          storeAddress: deal.store?.address,
+          storeLatitude: deal.store?.latitude,
+          storeLongitude: deal.store?.longitude,
           reservedQuantity: 1,
           unitPriceAtHold: deal.currentDiscountPrice,
           status: 'HELD',
@@ -1099,6 +1113,9 @@ export const api = {
           inventoryBatchId: found.inventoryBatchId,
           productName: found.productName,
           storeName: found.storeName,
+          storeAddress: found.storeAddress,
+          storeLatitude: found.storeLatitude,
+          storeLongitude: found.storeLongitude,
           reservedQuantity: 1,
           unitPriceAtHold: found.unitPriceAtHold,
           status: found.status,

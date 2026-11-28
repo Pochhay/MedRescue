@@ -10,6 +10,7 @@ import {
   Copy,
   Check,
   Download,
+  Navigation,
 } from 'lucide-react';
 import { ReservationData, api } from '../lib/api';
 import { useToast } from './ToastProvider';
@@ -21,6 +22,16 @@ interface ReservationModalProps {
   isOpen: boolean;
   onClose: () => void;
   onCancelled: () => void;
+}
+
+function buildDirectionsUrl(reservation: ReservationData['reservation']): string {
+  if (typeof reservation.storeLatitude === 'number' && typeof reservation.storeLongitude === 'number') {
+    return `https://www.google.com/maps/dir/?api=1&destination=${reservation.storeLatitude},${reservation.storeLongitude}`;
+  }
+  const fallbackQuery = [reservation.storeName, reservation.storeAddress || 'Phnom Penh, Cambodia']
+    .filter(Boolean)
+    .join(', ');
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(fallbackQuery)}`;
 }
 
 export default function ReservationModal({
@@ -309,6 +320,16 @@ export default function ReservationModal({
             >
               {isExpired ? 'Close' : "Got It, I'm On My Way"}
             </button>
+            <a
+              href={buildDirectionsUrl(reservation)}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Get directions to ${reservation.storeName}`}
+              className="w-full py-2.5 px-4 rounded-xl text-sm font-semibold text-[#0B5D3B] bg-[#ECF7F1] hover:bg-[#DDF0E6] border border-[#C6E5D4] transition-colors min-h-[44px] inline-flex items-center justify-center gap-2"
+            >
+              <Navigation className="w-4 h-4 shrink-0" />
+              <span>Get Directions</span>
+            </a>
             <button
               type="button"
               disabled={cancelling || isExpired}
