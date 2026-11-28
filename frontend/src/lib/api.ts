@@ -71,6 +71,8 @@ export interface CustomerReservationItem {
   storeId: string;
   storeName: string;
   storeAddress: string;
+  storeLatitude?: number;
+  storeLongitude?: number;
   reservedQuantity: number;
   unitPriceAtHold: number;
   baseRetailPrice: number;
@@ -703,6 +705,8 @@ function getInitialDemoHolds(): CustomerReservationItem[] {
       storeId: 's001-central-phnom-penh',
       storeName: 'Central Community Pharmacy',
       storeAddress: '#123 Monivong Blvd, Daun Penh',
+      storeLatitude: 11.5683,
+      storeLongitude: 104.9212,
       reservedQuantity: 1,
       unitPriceAtHold: 2.21,
       baseRetailPrice: 3.50,
@@ -723,6 +727,8 @@ function getInitialDemoHolds(): CustomerReservationItem[] {
       storeId: 's003-tk-health',
       storeName: 'BKK1 Family Pharmacy',
       storeAddress: '#88 St 51, Boeung Keng Kang 1',
+      storeLatitude: 11.5504,
+      storeLongitude: 104.9255,
       reservedQuantity: 1,
       unitPriceAtHold: 1.68,
       baseRetailPrice: 4.20,
@@ -972,13 +978,18 @@ export const api = {
       // Record hold in customer's local list so it's immediately visible offline and in UI
       const holds = getLocalHolds();
       if (!holds.some((h) => h.id === resData.reservation.id)) {
+        const matchedDeal =
+          lastFetchedDealsCache.find((d) => d.batchId === batchId) ||
+          getLocalDeals().find((d) => d.batchId === batchId);
         const newHold: CustomerReservationItem = {
           id: resData.reservation.id,
           inventoryBatchId: resData.reservation.inventoryBatchId,
           productName: resData.reservation.productName,
           storeId: resData.qrToken?.payload?.sid || '',
           storeName: resData.reservation.storeName,
-          storeAddress: '',
+          storeAddress: matchedDeal?.store?.address || '',
+          storeLatitude: matchedDeal?.store?.latitude,
+          storeLongitude: matchedDeal?.store?.longitude,
           reservedQuantity: 1,
           unitPriceAtHold: resData.reservation.unitPriceAtHold,
           baseRetailPrice: resData.reservation.unitPriceAtHold,
@@ -1038,6 +1049,8 @@ export const api = {
         storeId: deal.store?.id || 's001-central-phnom-penh',
         storeName: deal.store?.name || 'Community Pharmacy',
         storeAddress: deal.store?.address || 'Phnom Penh',
+        storeLatitude: deal.store?.latitude,
+        storeLongitude: deal.store?.longitude,
         reservedQuantity: 1,
         unitPriceAtHold: deal.currentDiscountPrice,
         baseRetailPrice: deal.baseRetailPrice,

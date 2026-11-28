@@ -10,6 +10,7 @@ import {
   XCircle,
   ShoppingBag,
   RefreshCw,
+  Navigation,
 } from 'lucide-react';
 import { api, CustomerReservationItem, ReservationData, getMedicineImage, getDefaultBrandName } from '../lib/api';
 import { useToast } from './ToastProvider';
@@ -27,6 +28,16 @@ function formatCountdown(totalSeconds: number): string {
   const mins = Math.floor((totalSeconds % 3600) / 60);
   const secs = totalSeconds % 60;
   return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function buildDirectionsUrl(item: CustomerReservationItem): string {
+  if (typeof item.storeLatitude === 'number' && typeof item.storeLongitude === 'number') {
+    return `https://www.google.com/maps/dir/?api=1&destination=${item.storeLatitude},${item.storeLongitude}`;
+  }
+  const fallbackQuery = [item.storeName, item.storeAddress || 'Phnom Penh, Cambodia']
+    .filter(Boolean)
+    .join(', ');
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(fallbackQuery)}`;
 }
 
 export default function CustomerHoldsDrawer({
@@ -288,23 +299,35 @@ export default function CustomerHoldsDrawer({
                       </div>
 
                       {/* Action Buttons */}
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-col gap-2">
                         <button
                           type="button"
                           onClick={() => onOpenQR(resDataObj)}
-                          className="flex-1 py-2.5 px-4 rounded-xl bg-[#0B5D3B] hover:bg-[#08482D] text-white font-semibold text-xs sm:text-sm inline-flex items-center justify-center gap-2 shadow-xs transition-colors min-h-[44px]"
+                          className="w-full py-2.5 px-4 rounded-xl bg-[#0B5D3B] hover:bg-[#08482D] text-white font-semibold text-xs sm:text-sm inline-flex items-center justify-center gap-2 shadow-xs transition-colors min-h-[44px]"
                         >
                           <QrCode className="w-4 h-4" />
                           <span>Show Pickup Pass</span>
                         </button>
-                        <button
-                          type="button"
-                          disabled={cancellingId === item.id}
-                          onClick={() => setPendingCancelId(item.id)}
-                          className="px-3.5 py-2.5 text-xs font-semibold text-[#B91C1C] hover:bg-red-50 rounded-xl transition-colors disabled:opacity-50 min-h-[44px]"
-                        >
-                          {cancellingId === item.id ? 'Cancelling...' : 'Cancel'}
-                        </button>
+                        <div className="flex items-center gap-2">
+                          <a
+                            href={buildDirectionsUrl(item)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`Get directions to ${item.storeName}`}
+                            className="flex-1 py-2.5 px-3.5 rounded-xl bg-[#ECF7F1] hover:bg-[#DDF0E6] border border-[#C6E5D4] text-[#0B5D3B] font-semibold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 transition-colors min-h-[44px]"
+                          >
+                            <Navigation className="w-4 h-4 shrink-0" />
+                            <span>Directions</span>
+                          </a>
+                          <button
+                            type="button"
+                            disabled={cancellingId === item.id}
+                            onClick={() => setPendingCancelId(item.id)}
+                            className="px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#B91C1C] hover:bg-red-50 rounded-xl transition-colors disabled:opacity-50 min-h-[44px] shrink-0"
+                          >
+                            {cancellingId === item.id ? 'Cancelling...' : 'Cancel'}
+                          </button>
+                        </div>
                       </div>
                     </div>
                   );
