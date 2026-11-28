@@ -11,6 +11,7 @@ import { regulatorRouter } from './routes/regulator.routes.ts';
 import { errorHandler } from './middlewares/error.middleware.ts';
 
 export const app = express();
+app.set('trust proxy', 1);
 
 // Security and utility middlewares
 app.use(helmet());
@@ -50,3 +51,5 @@ app.use('/api/v1/regulator', regulatorRouter);
 
 // Centralized error handling
 app.use(errorHandler);
+
+export default app;
