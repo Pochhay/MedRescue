@@ -12,7 +12,7 @@ import {
   RefreshCw,
   Navigation,
 } from 'lucide-react';
-import { api, CustomerReservationItem, ReservationData, getMedicineImage, getDefaultBrandName } from '../lib/api';
+import { api, getStoredToken, CustomerReservationItem, ReservationData, getMedicineImage, getDefaultBrandName } from '../lib/api';
 import { useToast } from './ToastProvider';
 import ConfirmDialog from './ConfirmDialog';
 
@@ -74,6 +74,10 @@ export default function CustomerHoldsDrawer({
   }, [isOpen, onClose, pendingCancelId]);
 
   const fetchHolds = async () => {
+    if (!getStoredToken()) {
+      setReservations([]);
+      return;
+    }
     setLoading(true);
     try {
       const items = await api.getMyReservations();

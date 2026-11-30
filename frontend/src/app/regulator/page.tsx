@@ -20,10 +20,11 @@ import {
   Search,
   ChevronDown,
   X,
+  Pill,
 } from 'lucide-react';
-import { api, getStoredUser, getMedicineImage, getDefaultBrandName } from '../../lib/api';
+import { api, getStoredUser, getMedicineImage, getDefaultBrandName, RegulatorProductItem } from '../../lib/api';
 
-type RegulatorTab = 'pharmacies' | 'batches' | 'audit' | 'rules';
+type RegulatorTab = 'pharmacies' | 'products' | 'batches' | 'audit' | 'rules';
 
 const DISTRICT_COORDS_PRESETS = [
   {
@@ -65,6 +66,7 @@ export default function RegulatorPortalPage() {
   const [activeTab, setActiveTab] = useState<RegulatorTab>('pharmacies');
   const tabRefs = useRef<Record<RegulatorTab, HTMLButtonElement | null>>({
     pharmacies: null,
+    products: null,
     batches: null,
     audit: null,
     rules: null,
@@ -98,12 +100,14 @@ export default function RegulatorPortalPage() {
     auditLogs: any[];
     batches: any[];
     categories: any[];
+    products: RegulatorProductItem[];
     users: any[];
   }>({
     stores: [],
     auditLogs: [],
     batches: [],
     categories: [],
+    products: [],
     users: [],
   });
   const [loading, setLoading] = useState<boolean>(true);
@@ -112,6 +116,8 @@ export default function RegulatorPortalPage() {
   // Filters & collapsible authoring form toggles
   const [storeSearch, setStoreSearch] = useState<string>('');
   const [showRegisterStore, setShowRegisterStore] = useState<boolean>(false);
+  const [productSearch, setProductSearch] = useState<string>('');
+  const [showRegisterProduct, setShowRegisterProduct] = useState<boolean>(false);
   const [batchSearch, setBatchSearch] = useState<string>('');
   const [batchStatusFilter, setBatchStatusFilter] = useState<'ALL' | 'ACTIVE' | 'RECALLED'>('ALL');
   const [auditSearch, setAuditSearch] = useState<string>('');
@@ -145,6 +151,17 @@ export default function RegulatorPortalPage() {
   const [catDescription, setCatDescription] = useState<string>('');
   const [submittingCat, setSubmittingCat] = useState<boolean>(false);
 
+  // Form 3 State: Register MoH-Approved Medicine Product
+  const [prodName, setProdName] = useState<string>('');
+  const [prodIngredient, setProdIngredient] = useState<string>('');
+  const [prodDosageForm, setProdDosageForm] = useState<string>('Oral Tablet');
+  const [prodCategoryCode, setProdCategoryCode] = useState<'CAT_A' | 'CAT_B' | 'CAT_C' | 'CAT_D'>('CAT_A');
+  const [prodCourseDays, setProdCourseDays] = useState<number>(7);
+  const [prodRetailPrice, setProdRetailPrice] = useState<number>(5.0);
+  const [prodBarcode, setProdBarcode] = useState<string>('8850006000110');
+  const [prodRegId, setProdRegId] = useState<string>('MOH-KH-2026-011');
+  const [submittingProduct, setSubmittingProduct] = useState<boolean>(false);
+
   const loadOverview = async () => {
     setLoading(true);
     try {
@@ -154,6 +171,7 @@ export default function RegulatorPortalPage() {
         auditLogs: res.auditLogs || [],
         batches: res.batches || [],
         categories: res.categories || [],
+        products: res.products || [],
         users: res.users || [],
       });
     } catch (err) {
@@ -174,7 +192,7 @@ export default function RegulatorPortalPage() {
   };
 
   const handleTabKeyDown = (e: React.KeyboardEvent, current: RegulatorTab) => {
-    const order: RegulatorTab[] = ['pharmacies', 'batches', 'audit', 'rules'];
+    const order: RegulatorTab[] = ['pharmacies', 'products', 'batches', 'audit', 'rules'];
     const idx = order.indexOf(current);
     let nextIdx = idx;
     if (e.key === 'ArrowRight') nextIdx = (idx + 1) % order.length;
@@ -290,6 +308,58 @@ export default function RegulatorPortalPage() {
       showToast(err.message || 'Failed to create medicine category.', 'error');
     } finally {
       setSubmittingCat(false);
+    }
+  };
+
+  const handleRegisterProduct = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanName = prodName.trim();
+    const cleanIngredient = prodIngredient.trim();
+    const cleanBarcode = prodBarcode.trim();
+    const cleanRegId = prodRegId.trim().toUpperCase();
+
+    if (!cleanName || !cleanIngredient || !cleanBarcode || !cleanRegId) {
+      showToast('Medicine name, active ingredient, barcode, and MoH registration ID are required.', 'error');
+      return;
+    }
+
+    if (!Number.isFinite(Number(prodRetailPrice)) || Number(prodRetailPrice) <= 0) {
+      showToast('Base retail price must be greater than $0.', 'error');
+      return;
+    }
+
+    setSubmittingProduct(true);
+    try {
+      const created = await api.createRegulatorProduct({
+        name: cleanName,
+        activeIngredient: cleanIngredient,
+        dosageForm: prodDosageForm,
+        categoryCode: prodCategoryCode,
+        standardCourseDays: Math.max(1, Math.round(Number(prodCourseDays) || 7)),
+        baseRetailPrice: Number(Number(prodRetailPrice).toFixed(2)),
+        barcode: cleanBarcode,
+        registrationId: cleanRegId,
+      });
+
+      setData((prev) => ({
+        ...prev,
+        products: [created, ...prev.products],
+      }));
+
+      const nextSeq = data.products.length + 12;
+      setProdName('');
+      setProdIngredient('');
+      setProdBarcode(`8850006000${String(nextSeq).padStart(3, '0')}`);
+      setProdRegId(`MOH-KH-2026-${String(nextSeq).padStart(3, '0')}`);
+      setShowRegisterProduct(false);
+      showToast(
+        `Registered "${created.name}" (${created.categoryCode}, min ${created.minCutoffDays}d cutoff) in MoH master catalog.`,
+        'success'
+      );
+    } catch (err: any) {
+      showToast(err.message || 'Failed to register medicine in master catalog.', 'error');
+    } finally {
+      setSubmittingProduct(false);
     }
   };
 
@@ -433,6 +503,25 @@ export default function RegulatorPortalPage() {
       );
     });
   }, [data.batches, batchSearch, batchStatusFilter]);
+
+  const filteredProducts = useMemo(() => {
+    const q = productSearch.trim().toLowerCase();
+    if (!q) return data.products;
+    return data.products.filter(
+      (p) =>
+        (p.name || '').toLowerCase().includes(q) ||
+        (p.activeIngredient || '').toLowerCase().includes(q) ||
+        (p.barcode || '').toLowerCase().includes(q) ||
+        (p.registrationId || '').toLowerCase().includes(q) ||
+        (p.categoryCode || '').toLowerCase().includes(q)
+    );
+  }, [data.products, productSearch]);
+
+  const prodSafetyDays = useMemo(() => {
+    const matched = data.categories.find((c) => c.code === prodCategoryCode);
+    if (matched) return Number(matched.defaultSafetyDays) || 30;
+    return prodCategoryCode === 'CAT_B' ? 60 : prodCategoryCode === 'CAT_C' ? 14 : prodCategoryCode === 'CAT_D' ? 7 : 30;
+  }, [data.categories, prodCategoryCode]);
 
   const filteredAuditLogs = useMemo(() => {
     const q = auditSearch.trim().toLowerCase();
@@ -581,6 +670,25 @@ export default function RegulatorPortalPage() {
               <span>Pharmacies</span>
               <span className="px-2 py-0.5 rounded-full text-xs font-mono tabular-nums bg-[#EEF2EE] text-[#3B4D61]">
                 {data.stores.length}
+              </span>
+            </button>
+
+            <button
+              ref={(el) => {
+                tabRefs.current.products = el;
+              }}
+              id="tab-products"
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'products'}
+              tabIndex={activeTab === 'products' ? 0 : -1}
+              onClick={() => selectTab('products')}
+              onKeyDown={(e) => handleTabKeyDown(e, 'products')}
+            >
+              <Pill className="w-4 h-4 shrink-0" />
+              <span>Medicines</span>
+              <span className="px-2 py-0.5 rounded-full text-xs font-mono tabular-nums bg-[#EEF2EE] text-[#3B4D61]">
+                {data.products.length}
               </span>
             </button>
 
@@ -1056,7 +1164,367 @@ export default function RegulatorPortalPage() {
             </div>
           )}
 
-          {/* PANEL 2: PLATFORM-WIDE BATCH OVERSIGHT & EMERGENCY RECALL */}
+          {/* PANEL 2: MOH MASTER MEDICINE REGISTRY */}
+          {activeTab === 'products' && (
+            <div role="tabpanel" aria-labelledby="tab-products" className="space-y-6">
+              {showRegisterProduct && (
+                <section className="clarity-card p-5 sm:p-6 space-y-5">
+                  <div className="flex items-start justify-between gap-3 pb-4 border-b border-[#E1E7E3]">
+                    <div>
+                      <h2 className="font-bold text-lg text-[#0F2438]">
+                        Register MoH-Approved Medicine
+                      </h2>
+                      <p className="text-xs sm:text-sm text-[#5A6B7C] mt-0.5">
+                        Add a regulated product and its TSSG therapeutic category to the master catalog so licensed pharmacies can list batches.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowRegisterProduct(false)}
+                      aria-label="Close medicine registration form"
+                      className="p-2 rounded-lg text-[#5A6B7C] hover:text-[#0F2438] hover:bg-[#EEF2EE] min-w-[40px] min-h-[40px] flex items-center justify-center"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <form onSubmit={handleRegisterProduct} className="space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                      <div className="sm:col-span-2">
+                        <label
+                          htmlFor="reg-prod-name"
+                          className="block text-xs font-semibold text-[#3B4D61] mb-1.5"
+                        >
+                          Medicine Name &amp; Pack Size *
+                        </label>
+                        <input
+                          id="reg-prod-name"
+                          type="text"
+                          required
+                          placeholder="e.g. Ibuprofen 400mg Tablets (Box of 24)"
+                          value={prodName}
+                          onChange={(e) => setProdName(e.target.value)}
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-[#F6F8F6] border border-[#E1E7E3] text-sm text-[#0F2438] font-medium focus:border-[#0B5D3B] focus:bg-white focus:outline-none min-h-[46px]"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-2">
+                        <label
+                          htmlFor="reg-prod-ingredient"
+                          className="block text-xs font-semibold text-[#3B4D61] mb-1.5"
+                        >
+                          Active Ingredient *
+                        </label>
+                        <input
+                          id="reg-prod-ingredient"
+                          type="text"
+                          required
+                          placeholder="e.g. Ibuprofen 400mg"
+                          value={prodIngredient}
+                          onChange={(e) => setProdIngredient(e.target.value)}
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-[#F6F8F6] border border-[#E1E7E3] text-sm text-[#0F2438] font-medium focus:border-[#0B5D3B] focus:bg-white focus:outline-none min-h-[46px]"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
+                      <div className="sm:col-span-4">
+                        <label
+                          htmlFor="reg-prod-dosage"
+                          className="block text-xs font-semibold text-[#3B4D61] mb-1.5"
+                        >
+                          Dosage Form *
+                        </label>
+                        <select
+                          id="reg-prod-dosage"
+                          value={prodDosageForm}
+                          onChange={(e) => setProdDosageForm(e.target.value)}
+                          className="w-full px-3 py-2.5 rounded-xl bg-[#F6F8F6] border border-[#E1E7E3] text-sm text-[#0F2438] font-medium focus:border-[#0B5D3B] focus:bg-white focus:outline-none min-h-[46px]"
+                        >
+                          <option value="Oral Tablet">Oral Tablet</option>
+                          <option value="Oral Capsule">Oral Capsule</option>
+                          <option value="Ophthalmic Drops">Ophthalmic Drops</option>
+                          <option value="Topical Cream">Topical Cream</option>
+                          <option value="Antiseptic Solution">Antiseptic Solution</option>
+                          <option value="Sterile Supply">Sterile Supply</option>
+                          <option value="Oral Syrup">Oral Syrup</option>
+                        </select>
+                      </div>
+
+                      <div className="sm:col-span-5">
+                        <label
+                          htmlFor="reg-prod-category"
+                          className="block text-xs font-semibold text-[#3B4D61] mb-1.5"
+                        >
+                          TSSG Safety Category *
+                        </label>
+                        <select
+                          id="reg-prod-category"
+                          value={prodCategoryCode}
+                          onChange={(e) =>
+                            setProdCategoryCode(e.target.value as 'CAT_A' | 'CAT_B' | 'CAT_C' | 'CAT_D')
+                          }
+                          className="w-full px-3 py-2.5 rounded-xl bg-[#F6F8F6] border border-[#E1E7E3] text-sm text-[#0F2438] font-medium focus:border-[#0B5D3B] focus:bg-white focus:outline-none min-h-[46px]"
+                        >
+                          <option value="CAT_A">CAT_A · Oral OTC (30d buffer)</option>
+                          <option value="CAT_B">CAT_B · Ophthalmic &amp; Otic Drops (60d buffer)</option>
+                          <option value="CAT_C">CAT_C · Topical Creams (14d buffer)</option>
+                          <option value="CAT_D">CAT_D · Single-Use Supplies (7d buffer)</option>
+                        </select>
+                      </div>
+
+                      <div className="sm:col-span-3">
+                        <label
+                          htmlFor="reg-prod-course"
+                          className="block text-xs font-semibold text-[#3B4D61] mb-1.5"
+                        >
+                          Course Days *
+                        </label>
+                        <input
+                          id="reg-prod-course"
+                          type="number"
+                          min="1"
+                          max="180"
+                          required
+                          value={prodCourseDays}
+                          onChange={(e) => setProdCourseDays(Number(e.target.value))}
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-[#F6F8F6] border border-[#E1E7E3] text-sm text-[#0F2438] font-mono font-semibold focus:border-[#0B5D3B] focus:bg-white focus:outline-none min-h-[46px]"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5 items-end">
+                      <div className="sm:col-span-3">
+                        <label
+                          htmlFor="reg-prod-price"
+                          className="block text-xs font-semibold text-[#3B4D61] mb-1.5"
+                        >
+                          Base Retail Price (USD) *
+                        </label>
+                        <input
+                          id="reg-prod-price"
+                          type="number"
+                          step="0.01"
+                          min="0.10"
+                          required
+                          value={prodRetailPrice}
+                          onChange={(e) => setProdRetailPrice(Number(e.target.value))}
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-[#F6F8F6] border border-[#E1E7E3] text-sm text-[#0F2438] font-mono font-semibold focus:border-[#0B5D3B] focus:bg-white focus:outline-none min-h-[46px]"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-4">
+                        <label
+                          htmlFor="reg-prod-barcode"
+                          className="block text-xs font-semibold text-[#3B4D61] mb-1.5"
+                        >
+                          GS1 / Packaging Barcode *
+                        </label>
+                        <input
+                          id="reg-prod-barcode"
+                          type="text"
+                          required
+                          placeholder="8850006000110"
+                          value={prodBarcode}
+                          onChange={(e) => setProdBarcode(e.target.value)}
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-[#F6F8F6] border border-[#E1E7E3] text-sm text-[#0F2438] font-mono font-semibold focus:border-[#0B5D3B] focus:bg-white focus:outline-none min-h-[46px]"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-5">
+                        <label
+                          htmlFor="reg-prod-mohid"
+                          className="block text-xs font-semibold text-[#3B4D61] mb-1.5"
+                        >
+                          MoH Registration ID *
+                        </label>
+                        <input
+                          id="reg-prod-mohid"
+                          type="text"
+                          required
+                          placeholder="MOH-KH-2026-011"
+                          value={prodRegId}
+                          onChange={(e) => setProdRegId(e.target.value.toUpperCase())}
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-[#F6F8F6] border border-[#E1E7E3] text-sm text-[#0F2438] font-mono font-semibold focus:border-[#0B5D3B] focus:bg-white focus:outline-none min-h-[46px]"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-[#ECFDF5]">
+                      <div className="text-xs font-medium text-[#065F46]">
+                        Computed TSSG Gatekeeper Cutoff:{' '}
+                        <strong className="font-mono">
+                          {prodSafetyDays}d safety buffer + {Math.max(1, Number(prodCourseDays) || 7)}d course ={' '}
+                          {prodSafetyDays + Math.max(1, Number(prodCourseDays) || 7)} days minimum
+                        </strong>
+                      </div>
+                      <div className="flex items-center justify-end gap-2.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setShowRegisterProduct(false)}
+                          className="px-4 py-2.5 rounded-xl bg-white hover:bg-[#E1E7E3] text-[#0F2438] text-xs sm:text-sm font-semibold min-h-[44px]"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={submittingProduct}
+                          className="px-5 py-2.5 rounded-xl bg-[#0B5D3B] hover:bg-[#08482D] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 min-h-[44px] shadow-xs transition-colors"
+                        >
+                          <PlusCircle className="w-4 h-4" />
+                          <span>
+                            {submittingProduct ? 'Registering...' : 'Register Medicine'}
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+                  </form>
+                </section>
+              )}
+
+              <section className="clarity-card p-5 sm:p-6 space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E1E7E3]">
+                  <div>
+                    <h2 className="font-bold text-lg text-[#0F2438]">
+                      MoH Approved Medicine Master Catalog
+                    </h2>
+                    <p className="text-xs sm:text-sm text-[#5A6B7C] mt-0.5">
+                      Only regulator-registered medicines with verified TSSG safety tiers appear in pharmacy inventory ingestion.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 w-full sm:w-auto">
+                    <div className="relative w-full sm:w-64">
+                      <Search className="w-4 h-4 text-[#5A6B7C] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="search"
+                        value={productSearch}
+                        onChange={(e) => setProductSearch(e.target.value)}
+                        placeholder="Search medicine or barcode..."
+                        aria-label="Filter registered medicines"
+                        className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#F6F8F6] border border-[#E1E7E3] text-xs sm:text-sm text-[#0F2438] focus:border-[#0B5D3B] focus:bg-white focus:outline-none min-h-[44px]"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowRegisterProduct((v) => !v)}
+                      className="px-4 py-2.5 rounded-xl bg-[#0B5D3B] hover:bg-[#08482D] text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 min-h-[44px] shrink-0 transition-colors"
+                    >
+                      <PlusCircle className="w-4 h-4" />
+                      <span>{showRegisterProduct ? 'Hide Form' : 'Register Medicine'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {filteredProducts.length === 0 ? (
+                  <div className="py-12 px-4 text-center text-[#5A6B7C] text-sm bg-[#F6F8F6] rounded-xl">
+                    No registered medicines match your filter.
+                  </div>
+                ) : (
+                  <>
+                    {/* Mobile Cards (< md) */}
+                    <div className="md:hidden space-y-3">
+                      {filteredProducts.map((p) => (
+                        <div key={p.id} className="p-4 rounded-xl bg-[#F6F8F6] space-y-2.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="font-bold text-sm text-[#0F2438]">{p.name}</div>
+                              <div className="text-xs text-[#5A6B7C] mt-0.5">
+                                {p.activeIngredient} · {p.dosageForm}
+                              </div>
+                            </div>
+                            <span className="px-2 py-0.5 rounded-md bg-[#0B5D3B] text-white font-mono text-xs font-semibold shrink-0">
+                              {p.categoryCode}
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#E1E7E3] text-xs font-mono">
+                            <div>
+                              <span className="text-[#5A6B7C] font-sans block">Retail</span>
+                              <span className="font-bold text-[#0F2438] tabular-nums">
+                                ${Number(p.baseRetailPrice).toFixed(2)}
+                              </span>
+                            </div>
+                            <div>
+                              <span className="text-[#5A6B7C] font-sans block">Min Cutoff</span>
+                              <span className="font-bold text-[#0B5D3B] tabular-nums">
+                                {p.minCutoffDays}d
+                              </span>
+                            </div>
+                            <div className="min-w-0">
+                              <span className="text-[#5A6B7C] font-sans block">MoH Reg</span>
+                              <span className="font-semibold text-[#0F2438] truncate block">
+                                {p.registrationId}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Desktop Table (>= md) */}
+                    <div
+                      tabIndex={0}
+                      role="region"
+                      aria-label="MoH Approved Medicine Master Catalog"
+                      className="hidden md:block table-scroll-region"
+                    >
+                      <table className="text-left text-xs sm:text-sm">
+                        <thead className="text-xs uppercase tracking-wider text-[#5A6B7C] bg-[#F6F8F6]">
+                          <tr>
+                            <th scope="col" className="py-3 px-3 font-semibold border-b border-[#E1E7E3]">
+                              Medicine &amp; Active Ingredient
+                            </th>
+                            <th scope="col" className="py-3 px-3 font-semibold border-b border-[#E1E7E3]">
+                              Dosage Form
+                            </th>
+                            <th scope="col" className="py-3 px-3 font-semibold border-b border-[#E1E7E3]">
+                              TSSG Tier &amp; Min Cutoff
+                            </th>
+                            <th scope="col" className="py-3 px-3 font-semibold border-b border-[#E1E7E3]">
+                              Base Retail
+                            </th>
+                            <th scope="col" className="py-3 px-3 font-semibold border-b border-[#E1E7E3]">
+                              Barcode &amp; MoH Reg
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#E1E7E3]">
+                          {filteredProducts.map((p) => (
+                            <tr key={p.id} className="hover:bg-[#F6F8F6] transition-colors">
+                              <th scope="row" className="py-3.5 px-3 font-normal text-left">
+                                <div className="font-semibold text-[#0F2438]">{p.name}</div>
+                                <div className="text-xs text-[#5A6B7C]">{p.activeIngredient}</div>
+                              </th>
+                              <td className="py-3.5 px-3 text-xs font-medium text-[#3B4D61] whitespace-nowrap">
+                                {p.dosageForm}
+                              </td>
+                              <td className="py-3.5 px-3 whitespace-nowrap">
+                                <span className="px-2 py-0.5 rounded-md bg-[#ECFDF5] text-[#065F46] font-mono text-xs font-semibold">
+                                  {p.categoryCode} · Min {p.minCutoffDays}d
+                                </span>
+                                <div className="text-[11px] text-[#5A6B7C] font-mono mt-0.5">
+                                  {p.defaultSafetyDays}d buffer + {p.standardCourseDays}d course
+                                </div>
+                              </td>
+                              <td className="py-3.5 px-3 font-mono font-bold text-[#0F2438] tabular-nums whitespace-nowrap">
+                                ${Number(p.baseRetailPrice).toFixed(2)}
+                              </td>
+                              <td className="py-3.5 px-3 font-mono text-xs whitespace-nowrap">
+                                <div className="font-semibold text-[#0F2438]">{p.registrationId}</div>
+                                <div className="text-[#5A6B7C]">{p.barcode}</div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
+                )}
+              </section>
+            </div>
+          )}
+
+          {/* PANEL 3: PLATFORM-WIDE BATCH OVERSIGHT & EMERGENCY RECALL */}
           {activeTab === 'batches' && (
             <section
               role="tabpanel"

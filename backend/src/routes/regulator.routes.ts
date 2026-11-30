@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { z } from 'zod';
 import { prisma } from '../db/prisma.ts';
 import { requireAuth, requireRole } from '../middlewares/auth.middleware.ts';
 import { daysUntilExpiry } from '../domain/dates.ts';
@@ -28,9 +29,20 @@ export interface CustomCategoryEntry {
 // Runtime registry for Regulator-added custom therapeutic categories (e.g. CAT_E, CAT_F)
 export const customCategoriesMap = new Map<string, CustomCategoryEntry>();
 
+const CreateRegulatorProductSchema = z.object({
+  name: z.string().trim().min(2, 'Medicine name is required').max(255),
+  activeIngredient: z.string().trim().min(2, 'Active ingredient is required').max(255),
+  dosageForm: z.string().trim().min(2, 'Dosage form is required').max(100),
+  categoryCode: z.enum(['CAT_A', 'CAT_B', 'CAT_C', 'CAT_D']),
+  standardCourseDays: z.coerce.number().int().min(1).max(180).default(7),
+  baseRetailPrice: z.coerce.number().positive('Retail price must be greater than $0').max(10000),
+  barcode: z.string().trim().min(4, 'Barcode must be at least 4 characters').max(50),
+  registrationId: z.string().trim().min(3, 'MoH registration ID is required').max(100),
+});
+
 regulatorRouter.get('/overview', requireAuth, requireRole('ADMIN'), async (_req, res, next) => {
   try {
-    const [stores, auditLogs, batches, categories, users] = await Promise.all([
+    const [stores, auditLogs, batches, categories, products, users] = await Promise.all([
       prisma.store.findMany({
         orderBy: { createdAt: 'asc' },
         include: {
@@ -53,6 +65,10 @@ regulatorRouter.get('/overview', requireAuth, requireRole('ADMIN'), async (_req,
       }),
       prisma.category.findMany({
         orderBy: { code: 'asc' },
+      }),
+      prisma.product.findMany({
+        orderBy: { createdAt: 'desc' },
+        include: { category: true },
       }),
       prisma.user.findMany({
         orderBy: { createdAt: 'asc' },
@@ -135,7 +151,105 @@ regulatorRouter.get('/overview', requireAuth, requireRole('ADMIN'), async (_req,
             (cc) => !categories.some((c) => c.code === cc.code)
           ),
         ],
+        products: products.map((p) => ({
+          id: p.id,
+          name: p.name,
+          activeIngredient: p.activeIngredient,
+          dosageForm: p.dosageForm,
+          standardCourseDays: p.standardCourseDays,
+          baseRetailPrice: Number(p.baseRetailPrice),
+          barcode: p.barcode,
+          registrationId: p.registrationId,
+          isProhibited: p.isProhibited,
+          categoryCode: p.category.code,
+          categoryName: p.category.name,
+          defaultSafetyDays: p.category.defaultSafetyDays,
+          minCutoffDays: p.category.defaultSafetyDays + p.standardCourseDays,
+        })),
         users,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Create / Register a new MoH-approved pharmaceutical product in master catalog
+regulatorRouter.post('/products', requireAuth, requireRole('ADMIN'), async (req, res, next) => {
+  try {
+    const parsed = CreateRegulatorProductSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: parsed.error.issues[0]?.message || 'Invalid medicine registration payload.',
+        },
+      });
+      return;
+    }
+
+    const input = parsed.data;
+    const category = await prisma.category.findUnique({
+      where: { code: input.categoryCode },
+    });
+
+    if (!category) {
+      res.status(404).json({
+        success: false,
+        error: {
+          code: 'CATEGORY_NOT_FOUND',
+          message: `TSSG category ${input.categoryCode} was not found.`,
+        },
+      });
+      return;
+    }
+
+    const existingBarcode = await prisma.product.findUnique({
+      where: { barcode: input.barcode },
+    });
+
+    if (existingBarcode) {
+      res.status(409).json({
+        success: false,
+        error: {
+          code: 'DUPLICATE_BARCODE',
+          message: `Barcode ${input.barcode} is already registered to "${existingBarcode.name}".`,
+        },
+      });
+      return;
+    }
+
+    const created = await prisma.product.create({
+      data: {
+        categoryId: category.id,
+        name: input.name,
+        activeIngredient: input.activeIngredient,
+        dosageForm: input.dosageForm,
+        standardCourseDays: input.standardCourseDays,
+        baseRetailPrice: input.baseRetailPrice,
+        barcode: input.barcode,
+        registrationId: input.registrationId,
+        isProhibited: false,
+      },
+    });
+
+    res.status(201).json({
+      success: true,
+      data: {
+        id: created.id,
+        name: created.name,
+        activeIngredient: created.activeIngredient,
+        dosageForm: created.dosageForm,
+        standardCourseDays: created.standardCourseDays,
+        baseRetailPrice: Number(created.baseRetailPrice),
+        barcode: created.barcode,
+        registrationId: created.registrationId,
+        isProhibited: created.isProhibited,
+        categoryCode: category.code,
+        categoryName: category.name,
+        defaultSafetyDays: category.defaultSafetyDays,
+        minCutoffDays: category.defaultSafetyDays + created.standardCourseDays,
       },
     });
   } catch (err) {

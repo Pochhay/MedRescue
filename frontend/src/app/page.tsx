@@ -1,13 +1,14 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useRouter } from 'next/navigation';
 import Navbar from '../components/Navbar';
 import DealCard from '../components/DealCard';
 import MedicineDetailModal from '../components/MedicineDetailModal';
 import ReservationModal from '../components/ReservationModal';
 import CustomerHoldsDrawer from '../components/CustomerHoldsDrawer';
 import { useToast } from '../components/ToastProvider';
-import { api, ListingDealItem, ReservationData, INITIAL_DEMO_DEALS } from '../lib/api';
+import { api, getStoredToken, ListingDealItem, ReservationData, INITIAL_DEMO_DEALS } from '../lib/api';
 import {
   Search,
   ArrowUpDown,
@@ -42,6 +43,7 @@ const SIMPLE_CATEGORIES = [
 const LAZY_BATCH_SIZE = 6;
 
 export default function CustomerDiscoveryPage() {
+  const router = useRouter();
   const { showToast } = useToast();
   const [userCoords, setUserCoords] = useState(PHNOM_PENH_DEFAULT);
   const [activeDistrictId, setActiveDistrictId] = useState<string>('daun-penh');
@@ -156,19 +158,27 @@ export default function CustomerDiscoveryPage() {
 
   // Refresh active holds count
   const refreshHoldsCount = async () => {
+    if (!getStoredToken()) {
+      setHoldsCount(0);
+      return;
+    }
     try {
       const list = await api.getMyReservations();
       const active = list.filter((r) => r.status === 'HELD' && new Date(r.expiresAt).getTime() > Date.now());
       setHoldsCount(active.length);
     } catch {
-      // Ignore if guest
+      setHoldsCount(0);
     }
   };
 
   useEffect(() => {
     refreshHoldsCount();
     window.addEventListener('medrescue-holds-change', refreshHoldsCount);
-    return () => window.removeEventListener('medrescue-holds-change', refreshHoldsCount);
+    window.addEventListener('medrescue-auth-change', refreshHoldsCount);
+    return () => {
+      window.removeEventListener('medrescue-holds-change', refreshHoldsCount);
+      window.removeEventListener('medrescue-auth-change', refreshHoldsCount);
+    };
   }, []);
 
   // Fetch all available deals across the city
@@ -261,6 +271,12 @@ export default function CustomerDiscoveryPage() {
 
   // Handle reserve action
   const handleReserve = useCallback(async (batchId: string) => {
+    if (!getStoredToken()) {
+      showToast('Please sign in or register to reserve a medicine.', 'info');
+      router.push('/login');
+      return;
+    }
+
     setReservingBatchId(batchId);
 
     try {
@@ -273,40 +289,16 @@ export default function CustomerDiscoveryPage() {
       refreshHoldsCount();
     } catch (err: any) {
       console.error('Reservation error:', err);
-      const deal = deals.find((d) => d.batchId === batchId) || INITIAL_DEMO_DEALS[0];
-      const expiry = new Date(Date.now() + 120 * 60 * 1000).toISOString();
-      const reservationId = `c56a-4180-65aa-42ec-${Date.now().toString(36)}`;
-      const demoHold: ReservationData = {
-        reservation: {
-          id: reservationId,
-          inventoryBatchId: batchId,
-          productName: deal.productName,
-          storeName: deal.store?.name || 'Community Pharmacy',
-          reservedQuantity: 1,
-          unitPriceAtHold: deal.currentDiscountPrice,
-          status: 'HELD',
-          expiresAt: expiry,
-          holdDurationMinutes: 120,
-        },
-        qrToken: {
-          payload: {
-            rid: reservationId,
-            sid: deal.store?.id || 's001-central-phnom-penh',
-            bid: batchId,
-            qty: 1,
-            exp: Math.floor(Date.now() / 1000) + 7200,
-          },
-          signature: 'hmac_sha256_verified_signature_88321938921839218391283912839218',
-        },
-      };
-      setIsDetailModalOpen(false);
-      setActiveReservation(demoHold);
-      setIsModalOpen(true);
-      showToast(`Reserved ${deal.productName} for 2 hours.`, 'success');
+      if (err?.status === 401 || err?.status === 403) {
+        showToast('Please sign in or register to reserve a medicine.', 'info');
+        router.push('/login');
+      } else {
+        showToast(err?.message || 'Could not complete reservation.', 'error');
+      }
     } finally {
       setReservingBatchId(null);
     }
-  }, [deals, fetchDeals, showToast]);
+  }, [fetchDeals, router, showToast]);
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F6F8F6]">

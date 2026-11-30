@@ -47,7 +47,7 @@ export default function Navbar({
 
   const isStaff = user?.role === 'STORE_STAFF' || user?.role === 'PHARMACY_STAFF';
   const isRegulator = user?.role === 'ADMIN';
-  const isCustomerOrGuest = !user || user.role === 'CUSTOMER';
+  const isCustomer = user?.role === 'CUSTOMER';
 
   return (
     <header className="sticky top-0 z-40 w-full bg-white/95 backdrop-blur-md border-b border-[#E1E7E3]">
@@ -137,7 +137,7 @@ export default function Navbar({
 
         {/* Right Controls */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          {isCustomerOrGuest && onOpenHolds && (
+          {isCustomer && onOpenHolds && (
             <button
               type="button"
               onClick={onOpenHolds}

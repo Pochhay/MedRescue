@@ -49,6 +49,21 @@ describe('Security Controls & Access Control Test Suite (DB-Independent)', () =>
         .send({ code: 'CAT_X', name: 'Unsafe', defaultSafetyDays: 1 });
       assert.equal(createCat.status, 403);
 
+      const createProduct = await request(app)
+        .post('/api/v1/regulator/products')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          name: 'Unauthorized Med',
+          activeIngredient: 'Test',
+          dosageForm: 'Oral Tablet',
+          categoryCode: 'CAT_A',
+          standardCourseDays: 7,
+          baseRetailPrice: 5.0,
+          barcode: '8850006999999',
+          registrationId: 'MOH-KH-TEST',
+        });
+      assert.equal(createProduct.status, 403);
+
       const sweep = await request(app)
         .post('/api/v1/regulator/sweep-leases')
         .set('Authorization', `Bearer ${token}`);

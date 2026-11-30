@@ -105,11 +105,27 @@ const STORAGE_KEYS = {
   TOKEN: 'medrescue_access_token',
   USER: 'medrescue_active_user',
   DEALS: 'medrescue_local_deals_v3',
-  HOLDS: 'medrescue_local_holds_v2',
+  HOLDS: 'medrescue_local_holds_v3',
   BATCH_META: 'medrescue_batch_meta_v2',
   REG_STORES: 'medrescue_regulator_stores_v1',
   REG_CATEGORIES: 'medrescue_regulator_categories_v1',
 };
+
+export interface RegulatorProductItem {
+  id: string;
+  name: string;
+  activeIngredient: string;
+  dosageForm: string;
+  standardCourseDays: number;
+  baseRetailPrice: number;
+  barcode: string;
+  registrationId: string;
+  isProhibited: boolean;
+  categoryCode: 'CAT_A' | 'CAT_B' | 'CAT_C' | 'CAT_D';
+  categoryName?: string;
+  defaultSafetyDays: number;
+  minCutoffDays: number;
+}
 
 export interface RegulatorStoreItem {
   id: string;
@@ -681,83 +697,15 @@ function saveLocalDeals(deals: ListingDealItem[]) {
   window.dispatchEvent(new Event('medrescue-inventory-change'));
 }
 
-function getInitialDemoHolds(): CustomerReservationItem[] {
-  const expFuture = new Date(Date.now() + 95 * 60 * 1000).toISOString();
-  const expSeconds = Math.floor(new Date(expFuture).getTime() / 1000);
-  const payload1: QRPayload = {
-    rid: 'res-demo-active-001',
-    sid: 's001-central-phnom-penh',
-    bid: 'b001-paracetamol-central',
-    qty: 1,
-    exp: expSeconds,
-  };
-  const payload2: QRPayload = {
-    rid: 'res-demo-past-002',
-    sid: 's003-tk-health',
-    bid: 'b004-hydro-tuol-kork',
-    qty: 1,
-    exp: Math.floor(Date.now() / 1000) - 3600,
-  };
-  return [
-    {
-      id: 'res-demo-active-001',
-      inventoryBatchId: 'b001-paracetamol-central',
-      productName: 'Paracetamol 500mg (100 Tablets)',
-      dosageForm: 'Oral Tablet',
-      categoryCode: 'CAT_A',
-      storeId: 's001-central-phnom-penh',
-      storeName: 'Central Community Pharmacy',
-      storeAddress: '#123 Monivong Blvd, Daun Penh',
-      storeLatitude: 11.5683,
-      storeLongitude: 104.9212,
-      reservedQuantity: 1,
-      unitPriceAtHold: 2.21,
-      baseRetailPrice: 3.50,
-      status: 'HELD',
-      expiresAt: expFuture,
-      createdAt: new Date(Date.now() - 25 * 60 * 1000).toISOString(),
-      qrToken: {
-        payload: payload1,
-        signature: computeDeterministicSignature(payload1),
-      },
-    },
-    {
-      id: 'res-demo-past-002',
-      inventoryBatchId: 'b004-hydro-tuol-kork',
-      productName: 'Hydrocortisone Soothing Skin Cream 1%',
-      dosageForm: 'Topical Cream',
-      categoryCode: 'CAT_C',
-      storeId: 's003-tk-health',
-      storeName: 'BKK1 Family Pharmacy',
-      storeAddress: '#88 St 51, Boeung Keng Kang 1',
-      storeLatitude: 11.5504,
-      storeLongitude: 104.9255,
-      reservedQuantity: 1,
-      unitPriceAtHold: 1.68,
-      baseRetailPrice: 4.20,
-      status: 'FULFILLED',
-      expiresAt: new Date(Date.now() - 3600 * 1000).toISOString(),
-      createdAt: new Date(Date.now() - 7200 * 1000).toISOString(),
-      qrToken: {
-        payload: payload2,
-        signature: computeDeterministicSignature(payload2),
-      },
-    },
-  ];
-}
-
 export function getLocalHolds(): CustomerReservationItem[] {
-  if (typeof window === 'undefined') return [];
+  if (typeof window === 'undefined' || !getStoredToken()) return [];
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.HOLDS);
-    if (!raw) {
-      const initial = getInitialDemoHolds();
-      localStorage.setItem(STORAGE_KEYS.HOLDS, JSON.stringify(initial));
-      return initial;
-    }
-    return JSON.parse(raw);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
-    return getInitialDemoHolds();
+    return [];
   }
 }
 
@@ -946,36 +894,18 @@ export const api = {
 
   // Reservations
   async createReservation(batchId: string): Promise<ReservationData> {
-    try {
-      // Ensure customer session token is active before submitting
-      let token = getStoredToken();
-      if (!token) {
-        try {
-          const auth = await api.login('sopheap.customer@gmail.com', 'Password@123456');
-          token = auth.token;
-        } catch (authErr) {
-          console.warn('Customer auto-login fallback warning:', authErr);
-        }
-      }
+    const token = getStoredToken();
+    if (!token) {
+      const authErr: any = new Error('Please sign in or register to hold a medicine.');
+      authErr.status = 401;
+      throw authErr;
+    }
 
-      let res: any;
-      try {
-        res = await request<any>('/reservations', {
-          method: 'POST',
-          body: JSON.stringify({ inventoryBatchId: batchId, quantity: 1 }),
-        });
-      } catch (err: any) {
-        // If token was expired (401), re-login fresh and retry once
-        if (err.status === 401) {
-          await api.login('sopheap.customer@gmail.com', 'Password@123456');
-          res = await request<any>('/reservations', {
-            method: 'POST',
-            body: JSON.stringify({ inventoryBatchId: batchId, quantity: 1 }),
-          });
-        } else {
-          throw err;
-        }
-      }
+    try {
+      const res = await request<any>('/reservations', {
+        method: 'POST',
+        body: JSON.stringify({ inventoryBatchId: batchId, quantity: 1 }),
+      });
 
       const resData: ReservationData = res.data || res;
       const matchedDeal =
@@ -1013,6 +943,14 @@ export const api = {
       }
       return resData;
     } catch (err: any) {
+      if (err?.status === 401 || err?.status === 403) {
+        setStoredToken(null);
+        setStoredUser(null);
+        throw err;
+      }
+      if (err?.status && err.status >= 400 && err.status < 500) {
+        throw err;
+      }
       console.warn('Backend reservation failed, executing resilient local hold:', err);
       // Execute atomic local reservation
       const deals = getLocalDeals();
@@ -1128,11 +1066,14 @@ export const api = {
   },
 
   async getMyReservations(): Promise<CustomerReservationItem[]> {
+    if (!getStoredToken()) {
+      return [];
+    }
     try {
       const res = await request<any>('/reservations');
-      const items = Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : []);
-      if (items.length > 0) {
-        return items.map((item: any): CustomerReservationItem => {
+      const items = Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : null);
+      if (items !== null) {
+        const mapped = items.map((item: any): CustomerReservationItem => {
           const qrPayload: QRPayload = item.qrToken?.payload ||
             item.qrPayload || {
               rid: item.id,
@@ -1156,9 +1097,13 @@ export const api = {
             },
           };
         });
+        saveLocalHolds(mapped);
+        return mapped;
       }
-    } catch {
-      // Fallback to local holds
+    } catch (err: any) {
+      if (err?.status === 401 || err?.status === 403) {
+        return [];
+      }
     }
     return getLocalHolds();
   },
@@ -1602,6 +1547,7 @@ export const api = {
       if (data && Array.isArray(data.stores)) {
         data.stores = mergeStores(data.stores);
         data.categories = mergeCategories(data.categories || DEFAULT_REGULATOR_CATEGORIES);
+        data.products = Array.isArray(data.products) ? data.products : [];
         data.batches = (data.batches || []).map((b: any) => {
           const override = customMeta[b.id] || {};
           return {
@@ -1706,8 +1652,30 @@ export const api = {
         };
       }),
       categories: mergeCategories(DEFAULT_REGULATOR_CATEGORIES),
+      products: [],
       users: Object.values(DEMO_USERS),
     };
+  },
+
+  async createRegulatorProduct(payload: {
+    name: string;
+    activeIngredient: string;
+    dosageForm: string;
+    categoryCode: 'CAT_A' | 'CAT_B' | 'CAT_C' | 'CAT_D';
+    standardCourseDays: number;
+    baseRetailPrice: number;
+    barcode: string;
+    registrationId: string;
+  }): Promise<RegulatorProductItem> {
+    const res = await request<any>('/regulator/products', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    const created = res.data || res;
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('medrescue-regulator-change'));
+    }
+    return created;
   },
 
   async createRegulatorStore(payload: {
@@ -1862,11 +1830,17 @@ export const api = {
       });
       const payload = res.data || res;
       const token = payload.accessToken || payload.token;
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem(STORAGE_KEYS.HOLDS);
+      }
       if (token) {
         setStoredToken(token);
       }
       if (payload.user) {
         setStoredUser(payload.user);
+      }
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('medrescue-holds-change'));
       }
       return { token, user: payload.user };
     } catch (err: any) {
@@ -1886,11 +1860,17 @@ export const api = {
       });
       const payload = res.data || res;
       const token = payload.accessToken || payload.token;
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem(STORAGE_KEYS.HOLDS);
+      }
       if (token) {
         setStoredToken(token);
       }
       if (payload.user) {
         setStoredUser(payload.user);
+      }
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('medrescue-holds-change'));
       }
       return { token, user: payload.user };
     } catch (err: any) {
@@ -1922,7 +1902,13 @@ export const api = {
   },
 
   logout() {
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem(STORAGE_KEYS.HOLDS);
+    }
     setStoredToken(null);
     setStoredUser(null);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('medrescue-holds-change'));
+    }
   },
 };
